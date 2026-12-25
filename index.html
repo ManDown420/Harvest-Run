@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Harvest Run</title>
+<meta name="claude:search" content="Harvest Run is a roguelite deckbuilding game about growing cannabis in a home tent. Each 12-week season you draw care cards, spend energy watering, feeding and training plants, fight pests and random events, then sell the harvest to a buyer with a target to beat. Three seasons per run, with card rewards, perks, a shop and unlockable strains. Dark grow-tent look with glowing purple grow lights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120d1a;--tent:#1b1426;--card:#251c33;--line:#3a2d4d;--ink:#f3eef8;--dim:#b0a4c2;--leaf:#6fdc72;--acc:#ffcf4a;--bad:#ff6f61;--water:#5cc2ff;--food:#e6b450;--purple:#c88cff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Rubik,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;border-radius:12px;background:#3a2d4d;padding:8px 12px;min-height:44px;cursor:pointer}
+button.p{background:var(--acc);color:#2b1d00;font-weight:700}
+button:disabled{opacity:.38}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+#app.playing{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.top{flex:none;padding:8px 12px 6px;background:linear-gradient(180deg,#24173a,#120d1a);border-bottom:1px solid var(--line)}
+.r1{display:flex;align-items:center;gap:8px}
+.r1 h1{margin:0;font-size:20px;font-weight:800;flex:1}
+.r1 h1 span{color:var(--purple)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{background:#2a2039;border-radius:999px;padding:3px 10px;font-size:13px}
+.chip b{color:var(--acc)}
+.energy{display:inline-flex;gap:3px;vertical-align:-2px}
+.energy i{width:12px;height:12px;border-radius:50%;background:#4a3a60;display:inline-block}
+.energy i.on{background:var(--acc);box-shadow:0 0 6px var(--acc)}
+.tent{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;margin:8px 10px 0;border-radius:18px;padding:10px 8px 8px;background:radial-gradient(120% 70% at 50% 0%,rgba(200,140,255,.28),rgba(30,20,45,.0) 60%),var(--tent);border:1px solid var(--line)}
+.lamp{height:6px;margin:0 30px 8px;border-radius:4px;background:linear-gradient(90deg,#ff8cf0,#a98bff,#ff8cf0);box-shadow:0 4px 18px rgba(220,140,255,.6)}
+.plants{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.pl{background:rgba(0,0,0,.22);border-radius:14px;padding:4px 5px 6px;border:2px solid transparent;text-align:center;position:relative;display:flex;flex-direction:column;min-height:0;cursor:pointer}
+.pl.tgt{border-color:var(--acc);box-shadow:0 0 12px rgba(255,207,74,.45);cursor:pointer}
+.pl svg{width:100%;flex:0 1 130px;min-height:60px;display:block}
+.pl .nm{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl .st{font-size:11px;color:var(--dim);min-height:15px}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 4px;align-items:center;font-size:10px;color:var(--dim);text-align:left;margin-top:3px}
+.bar{height:5px;background:#0d0912;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%}
+.pl .act{display:flex;gap:4px;margin-top:5px}
+.pl .act button{flex:1;min-height:34px;padding:2px;font-size:12px}
+.empty{display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;border:2px dashed var(--line);background:none}
+.bug{position:absolute;top:6px;right:6px;font-size:11px;background:var(--bad);color:#200;border-radius:8px;padding:0 5px;font-weight:700}
+.hint{margin:6px 12px 0;font-size:13px;color:var(--dim);min-height:18px;text-align:center;flex:none}
+.notes{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin-top:5px;pointer-events:none;overflow:hidden;min-height:0}
+.notes span{font-size:10.5px;line-height:1.3;background:rgba(255,255,255,.05);border-radius:6px;padding:1px 5px;color:#cfe9c4;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.notes span.b{color:#ffb3aa}.notes span.g{color:#ffe08a}.notes span.ok{color:#8fe59a;background:rgba(111,220,114,.12)}
+.gnote{font-size:12px;text-align:center;color:#ffe08a;margin:-2px 0 6px;min-height:0}
+.hand{position:relative;height:var(--hh);margin:0 8px;flex:none}
+.hand .cd{position:absolute;bottom:12px;width:var(--cw);height:var(--ch);transition:transform .15s,box-shadow .15s;z-index:var(--z);cursor:pointer;box-shadow:4px 2px 10px rgba(0,0,0,.5);transform-origin:50% 100%;transform:translateY(var(--dy)) rotate(var(--rot))}
+.hand .cd h4{text-align:right;margin:0 26px 3px 0}
+.hand .cd.sel{transform:translateY(calc(var(--ch) * -0.3)) rotate(0deg) scale(1.08);z-index:60}
+.hand .cd.sel h4{text-align:left}
+.hand .cd.held{border-color:var(--water)}
+.hand .cd .pin{position:absolute;top:4px;left:-6px;font-size:13px;transform:rotate(-20deg)}
+.cd{flex:0 0 31%;background:linear-gradient(170deg,#352650,#241a35);border:2px solid #4b3a66;border-radius:14px;padding:7px 7px 8px;text-align:left;min-height:132px;display:flex;flex-direction:column;position:relative}
+.cd.sel{border-color:var(--acc);box-shadow:0 10px 24px rgba(0,0,0,.6),0 0 14px rgba(255,207,74,.35)}
+.cd .cbtn{display:flex;gap:4px;margin-top:5px}
+.cd .cbtn button{flex:1;min-height:30px;padding:2px 4px;font-size:12px;border-radius:8px}
+.cd.special{background:linear-gradient(170deg,#4a3a12,#2e2410);border-color:#a8862e}
+.cd.slack{background:linear-gradient(170deg,#1f2a22,#141c17);border-color:#4f6b52}
+.cd .cost.gain{background:var(--leaf);color:#062b08}
+.pw{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:-2px 0 6px}
+.pw button{min-height:24px;padding:1px 8px;font-size:11.5px;border-radius:999px;background:#2c2140;border:1px solid #4b3a66}
+.cd.curse{background:linear-gradient(170deg,#3a1420,#250c14);border-color:#7a2a3a}
+.cd.no{filter:brightness(.55) saturate(.5)}
+.cd .cost{position:absolute;top:-1px;right:-1px;width:26px;height:26px;border-radius:0 12px 0 12px;background:var(--acc);color:#2b1d00;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+.cd h4{margin:0 22px 3px 0;font-size:13px;line-height:1.15}
+.cd p{margin:0;font-size:11.5px;color:#d9cfe8;line-height:1.3;flex:1;overflow:hidden}
+.hand .cd{overflow:hidden}
+.hand .cd.sel{height:auto;min-height:var(--ch)}
+.cd .ty{font-size:10px;color:var(--dim);margin-top:4px;text-transform:none}
+.cd.power{background:linear-gradient(170deg,#3e2a26,#2a1c18);border-color:#6b4a35}
+.cd.skill{background:linear-gradient(170deg,#21384a,#172735);border-color:#2f5670}
+.foot{display:flex;gap:8px;padding:4px 10px 12px;align-items:center;flex:none;position:relative;z-index:70}
+.foot .pile{font-size:12px;color:var(--dim);flex:1}
+.foot button{min-width:150px}
+.overlay{position:fixed;inset:0;background:rgba(8,5,12,.78);z-index:100;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#1d1529;border-radius:22px 22px 0 0;width:100%;max-width:560px;padding:18px 16px 24px;max-height:92vh;overflow:auto;border-top:1px solid var(--line)}
+.sheet h2{margin:0 0 4px;font-size:22px}
+.sheet h3{margin:14px 0 6px;font-size:15px;color:var(--dim)}
+.sheet p{margin:6px 0;color:#ddd3ea}
+.choices{display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr));gap:8px;margin-top:10px}
+.choices .cd{flex:none;min-height:150px;cursor:pointer}
+.opt{display:block;width:100%;text-align:left;margin-top:8px;background:#2c2140;padding:12px}
+.opt b{display:block}
+.opt span{font-size:13px;color:var(--dim)}
+.row{display:flex;gap:8px;margin-top:12px}
+.row>*{flex:1}
+.kv{display:flex;justify-content:space-between;padding:4px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.kv:last-child{border:0}
+.big{font-size:30px;font-weight:800;color:var(--acc)}
+.pass{color:var(--leaf)}.fail{color:var(--bad)}
+.nb .kv span:last-child{text-align:right;color:var(--ink)}
+.real{background:#251c33;border-radius:12px;padding:8px 10px;font-size:13px;color:#ddd3ea;margin-top:8px}
+.title{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px 18px;text-align:center;background:radial-gradient(90% 50% at 50% 20%,rgba(200,140,255,.25),transparent)}
+.title h1{font-size:44px;margin:0;font-weight:800;line-height:1.05}
+.title h1 span{color:var(--purple)}
+.title p{color:var(--dim)}
+.unl{text-align:left;background:#1d1529;border-radius:14px;padding:10px 12px;margin-top:14px;font-size:13px}
+.unl div{display:flex;justify-content:space-between;padding:3px 0;color:var(--dim)}
+.unl div.got{color:var(--ink)}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#2c2140;border:1px solid var(--line);padding:8px 14px;border-radius:12px;font-size:14px;z-index:40;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+</style>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<script>
+{
+const VERSION = "0.3";
+const SAVE = "harvestrun_v2";
+const rnd = Math.random, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[Math.floor(rnd() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const $ = n => "$" + Math.round(n).toLocaleString("en-US");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ------------------------------------------------------------------ content
+const WEEKS = 12;
+// Real strains. Game stats are scaled from published grow info: flowering time (4 game weeks ≈ 7–8 real weeks,
+// 5 ≈ 8–10, 6 ≈ 10–11), typical THC range (potency), reported yield, and pest/mildew resistance (lower = tougher).
+const STRAINS = [
+  { id: "nl", name: "Northern Lights", type: "Indica", flower: 4, yld: 1.1, pot: 66, pest: 0.5, vigor: 1.05, hue: 280, unlock: 0,
+    lin: "Afghani × Thai landraces", thc: "16–22%", real: "7–9 weeks", note: "A classic, famously resilient indica that finishes fast. It has parented hybrids like Shiva Skunk and Super Silver Haze." },
+  { id: "bd", name: "Blue Dream", type: "Sativa-leaning hybrid", flower: 5, yld: 1.35, pot: 72, pest: 1.0, vigor: 1.15, hue: 215, unlock: 0,
+    lin: "Blueberry × Haze", thc: "15–27%", real: "9–10 weeks", note: "A tall, heavy-yielding California favorite with a sweet blueberry nose. One of the most popular strains in the US." },
+  { id: "dp", name: "Durban Poison", type: "Pure sativa", flower: 5, yld: 1.0, pot: 70, pest: 0.6, vigor: 1.15, hue: 70, unlock: 0,
+    lin: "South African landrace", thc: "15–25%", real: "8–9 weeks", note: "A landrace from around the port city of Durban. Tall, hardy, and known for shrugging off mold and pests." },
+  { id: "og", name: "OG Kush", type: "Hybrid", flower: 5, yld: 0.95, pot: 82, pest: 1.4, vigor: 0.95, hue: 120, unlock: 10,
+    lin: "Chemdawg × Hindu Kush (Lemon Thai by many accounts)", thc: "19–26%", real: "8–9 weeks", note: "Legendary and potent, but a fussy grow: prone to powdery mildew and pests. Countless 'OG' strains descend from it." },
+  { id: "ww", name: "White Widow", type: "Balanced hybrid", flower: 4, yld: 1.1, pot: 74, pest: 0.8, vigor: 1.05, hue: 160, unlock: 20,
+    lin: "Brazilian sativa × South Indian indica", thc: "15–25%", real: "8–9 weeks", note: "Bred in the Netherlands in the 1990s, named for buds frosted white with resin. Beginner-friendly." },
+  { id: "gdp", name: "Granddaddy Purple", type: "Indica", flower: 5, yld: 1.25, pot: 72, pest: 1.2, vigor: 1.1, hue: 285, unlock: 30,
+    lin: "Purple Urkle × Big Bud", thc: "17–23%", real: "8–10 weeks", note: "Bred in California in 2003. Big, grape-scented purple buds, but humidity invites mildew and bud rot." },
+  { id: "jh", name: "Jack Herer", type: "Sativa-leaning hybrid", flower: 5, yld: 1.15, pot: 76, pest: 0.9, vigor: 1.1, hue: 95, unlock: 45,
+    lin: "Haze × Northern Lights #5 × Shiva Skunk", thc: "18–23%", real: "8–10 weeks", note: "A Sensi Seeds classic named after the cannabis activist. Spicy, peppery Haze character." },
+  { id: "sd", name: "Sour Diesel", type: "Sativa", flower: 6, yld: 1.3, pot: 80, pest: 1.0, vigor: 1.2, hue: 60, unlock: 60,
+    lin: "Chemdawg × Super Skunk (disputed)", thc: "17–26%", real: "10–11 weeks", note: "An East Coast legend with a pungent fuel smell. Stretches tall and needs a long flower to finish." },
+  { id: "gsc", name: "GSC", type: "Hybrid", flower: 5, yld: 0.85, pot: 88, pest: 1.15, vigor: 0.95, hue: 300, unlock: 80,
+    lin: "OG Kush × Durban Poison", thc: "18–28%", real: "9–10 weeks", note: "Formerly Girl Scout Cookies, from California's Cookie Fam. Very potent, with modest yields and a fussy reputation." },
+  { id: "gel", name: "Gelato", type: "Hybrid", flower: 4, yld: 1.0, pot: 84, pest: 1.0, vigor: 0.95, hue: 330, unlock: 100,
+    lin: "Sunset Sherbet × Thin Mint GSC", thc: "20–25%", real: "8–9 weeks", note: "A Bay Area dessert strain with creamy, citrusy sweetness. Compact plants that respond well to training." },
+  { id: "wc", name: "Wedding Cake", type: "Indica-leaning hybrid", flower: 4, yld: 1.0, pot: 86, pest: 0.9, vigor: 1.0, hue: 320, unlock: 120,
+    lin: "Triangle Kush × Animal Mints", thc: "23–25%", real: "7–9 weeks", note: "Also sold as Triangle Mints #23, and as Pink Cookies in Canada. Vanilla-sweet and very potent." },
+  { id: "gg4", name: "Gorilla Glue #4", type: "Hybrid", flower: 4, yld: 1.2, pot: 92, pest: 0.8, vigor: 1.1, hue: 140, unlock: 150,
+    lin: "Chem's Sister × Sour Dubb × Chocolate Diesel", thc: "25–30%", real: "8–9 weeks", note: "Named for resin so sticky it gums up trimming scissors. Award-winning and among the most potent strains around." },
+];
+const SK = Object.fromEntries(STRAINS.map(s => [s.id, s]));
+// kind: care (one-shot), skill (one plant, lasting), power (whole tent, lasting); tgt: needs a plant
+const CARDS = {
+  water: { n: "Water", c: 1, tgt: 1, k: "care", t: "+40 water.", r: 0 },
+  feed: { n: "Feed", c: 1, tgt: 1, k: "care", t: "+35 nutrients.", r: 0 },
+  waterAll: { n: "Water the Tent", c: 2, k: "care", t: "+28 water to every plant.", r: 1 },
+  neem: { n: "Neem Oil", c: 1, tgt: 1, k: "care", t: "Remove 2 pests.", r: 0 },
+  lst: { n: "Low-Stress Train", c: 1, tgt: 1, k: "care", t: "Veg only: +8 size.", r: 0 },
+  soak: { n: "Deep Soak", c: 1, tgt: 1, k: "care", t: "+65 water.", r: 1 },
+  tea: { n: "Compost Tea", c: 1, tgt: 1, k: "care", t: "+30 nutrients and +8 health.", r: 1 },
+  feedAll: { n: "Feed the Tent", c: 2, k: "care", t: "+25 nutrients to every plant.", r: 1 },
+  top: { n: "Top It", c: 1, tgt: 1, k: "care", t: "Veg only: +16 size, −12 health.", r: 1 },
+  supercrop: { n: "Supercrop", c: 2, tgt: 1, k: "care", t: "Veg only: +26 size, −22 health.", r: 2 },
+  defol: { n: "Defoliate", c: 1, tgt: 1, k: "care", t: "Flowering: +8 quality, −6 health.", r: 1 },
+  bloom: { n: "Bloom Booster", c: 1, tgt: 1, k: "care", t: "Flowering: buds grow 40% faster this week. −20 nutrients.", r: 1 },
+  flush: { n: "Flush", c: 1, tgt: 1, k: "care", t: "Flowering: +12 quality. Nutrients drop to 0.", r: 1 },
+  ladybugs: { n: "Ladybugs", c: 2, k: "care", t: "Remove all pests. No new pests for 2 weeks.", r: 2 },
+  medic: { n: "Plant Medic", c: 1, tgt: 1, k: "care", t: "+25 health.", r: 1 },
+  coffee: { n: "Cold Brew", c: 0, k: "care", t: "+2 energy this week. Exhaust.", r: 2, ex: 1 },
+  stash: { n: "Dig Through the Stash", c: 0, k: "care", t: "Draw 2 cards.", r: 1 },
+  lightdep: { n: "Light Dep Tarp", c: 1, tgt: 1, k: "care", t: "Flowering: 1 week sooner to ripe. −5 quality.", r: 2 },
+  clone: { n: "Take a Clone", c: 2, tgt: 1, k: "care", t: "Copy this plant into an empty spot as a seedling. Exhaust.", r: 2, ex: 1 },
+  mulch: { n: "Mulch", c: 1, tgt: 1, k: "skill", t: "This plant loses water 50% slower for the rest of the season.", r: 1 },
+  myco: { n: "Mycorrhizae", c: 2, tgt: 1, k: "skill", t: "This plant grows 20% faster for the rest of the season.", r: 2 },
+  fan: { n: "Oscillating Fan", c: 2, k: "power", t: "This season: pests spread and appear half as often. Stacks.", r: 1, ic: "🌀" },
+  led: { n: "LED Upgrade", c: 2, k: "power", t: "This season: all plants grow 20% faster. Stacks.", r: 2, ic: "💡" },
+  co2: { n: "CO₂ Tank", c: 3, k: "power", t: "This season: plants above 60 health grow 30% faster. Stacks.", r: 2, ic: "🫧" },
+  drip: { n: "Drip Line", c: 2, k: "power", t: "This season: every plant gets +12 water each week. Stacks.", r: 2, ic: "💧" },
+  // slack cards: negative cost, so playing one GIVES energy, at a price
+  skipwater: { n: "Skip Watering", c: -1, k: "slack", t: "Gain 1 energy. Every plant −10 water.", r: 4 },
+  cutcorner: { n: "Cut Corners", c: -1, k: "slack", t: "Gain 1 energy. A random plant gets a pest.", r: 4 },
+  cheapsoil: { n: "Cheap Soil", c: -1, k: "slack", t: "Gain 1 energy. A random plant −20 nutrients.", r: 4 },
+  hangover: { n: "Hangover", c: -1, k: "slack", t: "Gain 1 energy. Discard a random card from your hand.", r: 4 },
+  allnight: { n: "All-Nighter", c: -2, k: "slack", t: "Gain 2 energy. Every plant −8 health. Exhaust.", r: 4, ex: 1 },
+  // special cards: only events hand these out; each is used up when played
+  guano: { n: "Bat Guano", c: 0, tgt: 1, k: "special", t: "+40 nutrients. Flowering: +5 quality too. Used up.", r: 3, once: 1 },
+  moon: { n: "Harvest Moon", c: 2, tgt: 1, k: "special", t: "Flowering: +30% buds right now. Used up.", r: 3, once: 1 },
+  buddy: { n: "Grow Buddy", c: 0, k: "special", t: "+1 energy and draw a card. Used up.", r: 3, once: 1 },
+  nutes: { n: "Black Market Nutes", c: 1, k: "special", t: "+55 nutrients to every plant. Each has a 30% chance to burn (−15 health). Used up.", r: 3, once: 1 },
+  paranoia: { n: "Paranoia", c: 1, k: "curse", t: "Does nothing. Pay 1 energy to shake it off for good.", r: 3, once: 1 },
+  mystery: { n: "Mystery Clone", c: 1, k: "special", t: "Plant a random strain's seedling in an empty spot. Used up.", r: 3, once: 1, needEmpty: 1 },
+};
+const POOL = Object.keys(CARDS).filter(k => CARDS[k].r < 3);   // normal rewards and shop stock
+const STARTER = ["water", "water", "water", "water", "feed", "feed", "feed", "neem", "waterAll", "lst", "skipwater"];
+const PERKS = {
+  green: { n: "Green Thumb", t: "+1 energy every week.", unlock: 0 },
+  barrel: { n: "Rain Barrel", t: "Plants lose water 30% slower.", unlock: 0 },
+  worms: { n: "Worm Bin", t: "Plants use nutrients 30% slower.", unlock: 0 },
+  lighter: { n: "Lucky Lighter", t: "Your first card each week costs 0.", unlock: 0 },
+  hype: { n: "Hype Man", t: "Buyers pay 15% more.", unlock: 15 },
+  zapper: { n: "Bug Zapper", t: "Pests never pass 2 on a plant, and show up 30% less.", unlock: 35 },
+  journal: { n: "Grow Journal", t: "Card rewards offer 4 choices.", unlock: 55 },
+  grandpa: { n: "Grandpa's Tips", t: "+6 quality on every harvest.", unlock: 75 },
+  hands: { n: "Big Hands", t: "Draw 6 cards a week instead of 5.", unlock: 110 },
+};
+// permanent grower skills, unlocked with reputation
+const SKILLS = {
+  hold: { n: "Hold (skill)", t: "Pin up to 2 cards to keep them in your hand into next week.", unlock: 8 },
+  notebook: { n: "Grower's Notebook (skill)", t: "Tap a plant to see its strain, real-world info, and exact numbers.", unlock: 18 },
+};
+const hasSkill = k => M.rep >= SKILLS[k].unlock;
+const BUYERS = [
+  { n: "Skater Kevin", t: "Wants enough to flip at the skate park.", need: 4000, q: 0 },
+  { n: "Big Tony", t: "Moves weight. Won't touch anything below average quality.", need: 6500, q: 60 },
+  { n: "Velvet", t: "Runs a boutique plug. Top shelf only.", need: 9000, q: 70 },
+];
+const PRICE = (q, p) => (3 + q * 0.12) * (p.hype ? 1.15 : 1);   // per gram
+const SLOT_COST = [0, 0, 0, 1200, 2600];
+
+// ------------------------------------------------------------------ state
+let S, M, ui = { sel: -1, screen: "title" };
+function loadMeta() {
+  try { return JSON.parse(localStorage.getItem(SAVE + "_meta")) || JSON.parse(localStorage.getItem("harvestrun_v1_meta")) || { rep: 0, runs: 0, wins: 0, best: 0 }; }
+  catch (e) { return { rep: 0, runs: 0, wins: 0, best: 0 }; }
+}
+function saveAll() { try { localStorage.setItem(SAVE + "_meta", JSON.stringify(M)); localStorage.setItem(SAVE + "_run", S ? JSON.stringify(S) : ""); } catch (e) { } }
+function loadRun() { try { const s = localStorage.getItem(SAVE + "_run"); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+const strainsOpen = () => STRAINS.filter(s => s.unlock <= M.rep);
+const perksOpen = () => Object.keys(PERKS).filter(k => PERKS[k].unlock <= M.rep);
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.opacity = 0, 2200); }
+// status notes: shown above the plant they belong to, or under the tent if they're about everything
+function note(t, p) { if (p) (p.notes = p.notes || []).push(t); else S.gnotes.push(t); }
+
+function newRun(strain, perk) {
+  S = {
+    season: 0, week: 1, cash: 0, slots: 3, deck: [...STARTER], perks: { [perk]: 1 }, strain,
+    plants: [], draw: [], disc: [], hand: [], exhaust: [], energy: 0, played: 0, powers: {},
+    heat: 0, outage: 0, bugless: 0, gnotes: [], earned: 0, over: null,
+  };
+  startSeason();
+}
+function newPlant(strain) { return { s: strain, stage: "seed", age: 0, water: 70, food: 60, hp: 100, size: 6, buds: 0, qb: 0, pests: 0, mulch: 0, myco: 0, bloom: 0, dead: 0, notes: [] }; }
+function startSeason() {
+  S.week = 1; S.powers = {}; S.heat = 0; S.outage = 0; S.bugless = 0;
+  S.plants = Array.from({ length: S.slots }, () => newPlant(S.strain));
+  S.draw = shuffle([...S.deck]); S.disc = []; S.hand = []; S.exhaust = []; S.gnotes = [];
+  S.report = null; S.banked = [];
+  startWeek();
+}
+const energyMax = () => 3 + (S.perks.green ? 1 : 0);
+function drawN(n) {
+  for (let i = 0; i < n; i++) {
+    if (!S.draw.length) { S.draw = shuffle(S.disc); S.disc = []; }
+    if (!S.draw.length) return;
+    S.hand.push({ id: S.draw.pop(), h: 0 });
+  }
+}
+function startWeek() {
+  S.energy = energyMax() + (S.bonusE || 0); S.bonusE = 0; S.played = 0;
+  drawN(Math.max(0, (S.perks.hands ? 6 : 5) - S.hand.length));   // held cards take up hand slots
+  if (S.give) { S.hand.push(...S.give.map(id => ({ id, h: 0 }))); S.give = null; }
+  ui.sel = -1; ui.screen = "play";
+}
+const cost = id => (S.perks.lighter && S.played === 0 && CARDS[id].c > 0 ? 0 : CARDS[id].c);
+
+// ------------------------------------------------------------------ card effects
+function canTarget(id, p) {
+  if (!p || p.dead) return id === "clone" ? false : false;
+  const c = CARDS[id];
+  if (["lst", "top", "supercrop"].includes(id)) return p.stage === "veg" || p.stage === "seed";
+  if (["defol", "bloom", "flush", "lightdep"].includes(id)) return p.stage === "flower";
+  if (id === "clone") return S.plants.some(q => !q || q.dead);
+  if (id === "moon") return p.stage === "flower" || p.stage === "ripe";
+  return true;
+}
+function addWater(p, v) { const over = p.water + v - 100; p.water = Math.min(100, p.water + v); if (over > 0) { p.hp -= Math.round(over * 0.35); note(`Soggy roots −${Math.round(over * 0.35)} HP`, p); } }
+function addFood(p, v) { const over = p.food + v - 100; p.food = Math.min(100, p.food + v); if (over > 0) { p.hp -= Math.round(over * 0.35); note(`Nutrient burn −${Math.round(over * 0.35)} HP`, p); } }
+function play(hi, pi) {
+  const id = S.hand[hi].id, c = CARDS[id], p = S.plants[pi];
+  if (c.needEmpty && !S.plants.some(q => !q || q.dead)) return toast("You need an empty spot first.");
+  const k = cost(id);
+  if (k > S.energy) return toast("Not enough energy.");
+  if (c.tgt && !canTarget(id, p)) return toast("Can't use that on this plant.");
+  S.energy -= k; S.played++;
+  switch (id) {
+    case "water": addWater(p, 40); break;
+    case "soak": addWater(p, 65); break;
+    case "feed": addFood(p, 35); break;
+    case "tea": addFood(p, 30); p.hp = Math.min(100, p.hp + 8); break;
+    case "waterAll": S.plants.forEach(q => q && !q.dead && addWater(q, 28)); break;
+    case "feedAll": S.plants.forEach(q => q && !q.dead && addFood(q, 25)); break;
+    case "neem": p.pests = Math.max(0, p.pests - 2); break;
+    case "lst": p.size += 8; break;
+    case "top": p.size += 16; p.hp -= 12; break;
+    case "supercrop": p.size += 26; p.hp -= 22; break;
+    case "defol": p.qb += 8; p.hp -= 6; break;
+    case "bloom": p.bloom = 1; p.food = Math.max(0, p.food - 20); break;
+    case "flush": p.qb += 12; p.food = 0; break;
+    case "ladybugs": S.plants.forEach(q => q && (q.pests = 0)); S.bugless = 2; break;
+    case "medic": p.hp = Math.min(100, p.hp + 25); break;
+    case "coffee": S.energy += 2; break;
+    case "stash": drawN(2); break;
+    case "lightdep": p.age += 1; p.qb -= 5; if (p.age >= SK[p.s].flower) p.stage = "ripe"; break;
+    case "clone": { const j = S.plants.findIndex(q => !q || q.dead); S.plants[j] = newPlant(p.s); note("Clone rooted", S.plants[j]); break; }
+    case "guano": addFood(p, 40); if (p.stage === "flower") p.qb += 5; break;
+    case "moon": p.buds *= 1.3; note("Harvest Moon +30% buds", p); break;
+    case "buddy": S.energy += 1; drawN(1); break;
+    case "nutes": live().forEach(q => { addFood(q, 55); if (rnd() < 0.3) { q.hp -= 15; note("Bad batch −15 HP", q); } }); break;
+    case "paranoia": note("You shook off the paranoia."); break;
+    case "mystery": { const j = S.plants.findIndex(q => !q || q.dead), st = pick(STRAINS); S.plants[j] = newPlant(st.id); note("Mystery: " + st.name, S.plants[j]); break; }
+    case "mulch": p.mulch = 1; break;
+    case "myco": p.myco = 1; break;
+    case "fan": case "led": case "co2": case "drip": S.powers[id] = (S.powers[id] || 0) + 1; note(`${c.n} ×${S.powers[id]}`); break;
+    case "skipwater": live().forEach(q => { q.water = Math.max(0, q.water - 10); note("Skipped −10 water", q); }); break;
+    case "cutcorner": { const q = pick(live()); if (q) { q.pests++; note("Corners cut +1 pest", q); } break; }
+    case "cheapsoil": { const q = pick(live()); if (q) { q.food = Math.max(0, q.food - 20); note("Cheap soil −20 food", q); } break; }
+    case "hangover": break;   // handled after the card leaves the hand
+    case "allnight": live().forEach(q => { q.hp -= 8; note("All-nighter −8 HP", q); }); break;
+  }
+  S.hand.splice(hi, 1);
+  if (id === "hangover" && S.hand.length) { const j = Math.floor(rnd() * S.hand.length); const lost = S.hand.splice(j, 1)[0]; S.disc.push(lost.id); toast("Hangover: lost " + CARDS[lost.id].n); }
+  if (c.once) { const k2 = S.deck.indexOf(id); if (k2 >= 0) S.deck.splice(k2, 1); }   // event cards are used up for good
+  else (c.ex ? S.exhaust : S.disc).push(id);
+  for (const q of S.plants) if (q && !q.dead && q.hp <= 0) { q.dead = 1; note("Died", q); }
+  ui.sel = -1;
+}
+
+// ------------------------------------------------------------------ the week passes
+function weekPass() {
+  const P = S.perks;
+  S.gnotes = [];
+  for (const p of S.plants) {
+    if (!p || p.dead) continue;
+    const st = SK[p.s];
+    p.notes = []; p.flags = {};   // flags: problems found this week, shown live (and as fixed once you deal with them)
+    const hp0 = p.hp, size0 = p.size, buds0 = p.buds;
+    let wl = 25 * (p.mulch ? 0.5 : 1) * (P.barrel ? 0.7 : 1) * (S.heat ? 1.5 : 1) - 12 * (S.powers.drip || 0);
+    p.water = Math.max(0, p.water - wl);
+    p.food = Math.max(0, p.food - 15 * (P.worms ? 0.7 : 1));
+    let dmg = 0;
+    if (p.water < 12) { dmg += 16; note("Drought −16 HP", p); } else if (p.water < 28) { dmg += 6; note("Thirst −6 HP", p); }
+    if (p.food < 10) { dmg += 10; note("Starved −10 HP", p); } else if (p.food < 22) { dmg += 4; note("Underfed −4 HP", p); }
+    if (p.pests) note(`Pests −${p.pests * 5} HP`, p);
+    dmg += p.pests * 5;
+    if (!dmg) p.hp = Math.min(100, p.hp + 7); else p.hp -= dmg;
+    // growth
+    const gf = clamp(p.hp, 0, 100) / 100 * st.vigor * (1 + 0.2 * (S.powers.led || 0) + (p.hp > 60 ? 0.3 * (S.powers.co2 || 0) : 0) + (p.myco ? 0.2 : 0) + (P.generator ? 0.1 : 0)) * (S.outage ? 0 : 1);
+    if (p.stage === "seed") { p.size += 4 * gf; p.age++; if (p.age >= 2) { p.stage = "veg"; p.age = 0; note("Into veg", p); } }
+    else if (p.stage === "veg") { p.size += 13 * gf; p.age++; }
+    else if (p.stage === "flower") {
+      p.buds += p.size * 0.47 * st.yld * gf * (p.bloom ? 1.4 : 1);
+      p.qb += (p.hp - 65) / 7;
+      p.age++; if (p.age >= st.flower) { p.stage = "ripe"; p.age = 0; note("Ripe! Harvest", p); }
+    } else if (p.stage === "ripe") { p.age++; p.qb -= 4; note("Overripe −4 quality", p); }
+    p.bloom = 0;
+    // pests
+    const pm = st.pest * Math.pow(0.5, S.powers.fan || 0) * (P.zapper ? 0.7 : 1);
+    if (p.pests > 0 && rnd() < 0.5 * pm) p.pests++;
+    else if (!S.bugless && p.pests === 0 && rnd() < 0.1 * pm) p.pests = 1;
+    if (P.zapper) p.pests = Math.min(2, p.pests);
+    const dh = Math.round(Math.min(100, p.hp) - hp0), ds = Math.round(p.size - size0), db = Math.round(p.buds - buds0);
+    if (ds > 0) note(`+${ds} size`, p);
+    if (db > 0) note(`+${db} g buds`, p);
+    if (dh > 0) note(`+${dh} HP`, p);
+    if (p.water < 28) p.flags.water = 1;
+    if (p.food < 22) p.flags.food = 1;
+    if (p.pests) p.flags.pests = 1;
+    if (p.hp <= 0) { p.dead = 1; p.notes = ["Died"]; }
+  }
+  S.heat = 0; S.outage = 0; if (S.bugless) S.bugless--;
+}
+function quality(p, early) { const st = SK[p.s]; return Math.round(clamp(st.pot + p.qb + (S.perks.grandpa ? 6 : 0) - (early ? 15 : 0), 5, 100)); }
+function harvest(i, auto) {
+  const p = S.plants[i]; if (!p || p.dead) return null;
+  if (!(p.stage === "ripe" || p.stage === "flower")) return null;
+  const early = p.stage === "flower";
+  const q = quality(p, early), g = Math.round(p.buds * (early ? 0.85 : 1));
+  const r = { name: SK[p.s].name, g, q, v: g * PRICE(q, S.perks), early };
+  S.banked.push(r);
+  S.plants[i] = null;
+  if (!auto) toast(`Harvested ${g} g of ${r.name} (quality ${q}).`);
+  return r;
+}
+function flip(i) { const p = S.plants[i]; if (p && p.stage === "veg" && p.age >= 1) { p.stage = "flower"; p.age = 0; toast("Lights flipped to 12/12: flowering."); } }
+
+// give a special card: it lands in next week's hand and stays in the deck until played
+function giveCard(id, n = 1) { for (let k = 0; k < n; k++) { S.deck.push(id); (S.give = S.give || []).push(id); } }
+const biggest = () => live().sort((a, b) => (b.size + b.buds) - (a.size + a.buds))[0];
+const EVENTS = [
+  { n: "Spider mites!", t: "A colony moved in overnight.", go: () => { const p = pick(live()); if (p) { p.pests += 2; note("Mites +2 pests", p); return SK[p.s].name + " has 2 more pests."; } } },
+  { n: "Fungus gnats", t: "Tiny black flies everywhere you look.", go: () => { let k = 0; live().forEach(p => { if (rnd() < 0.5) { p.pests++; k++; note("Gnats +1 pest", p); } }); return k ? `${k} plant${k > 1 ? "s" : ""} picked up a pest.` : "They died off before doing damage."; } },
+  { n: "Heat wave", t: "The tent is an oven this week.", go: () => { S.heat = 1; note("Heat wave: +50% thirst this week"); return "Plants lose 50% more water at the end of this week."; } },
+  { n: "Power outage", t: "The block went dark.", go: () => { if (S.perks.generator) return "Your generator kept the lights on."; S.outage = 1; note("Outage: no growth this week"); return "Nothing grows this week."; } },
+  { n: "The cat got in", t: "Knocked a pot clean over.", go: () => { const p = pick(live()); if (p) { p.hp -= 18; note("Cat −18 HP", p); return SK[p.s].name + " lost 18 health."; } } },
+  { n: "Roof leak", t: "Rain dripping right into the tent.", go: () => { live().forEach(p => addWater(p, 30)); note("Roof leak: +30 water"); return "Every plant got +30 water."; } },
+  { n: "Bulk nutrient sale", t: "The hydro shop was clearing stock.", go: () => { live().forEach(p => addFood(p, 20)); note("+20 nutrients from the sale"); return "Every plant got +20 nutrients."; } },
+  { n: "Perfect week", t: "Temps and humidity dialed in all by themselves.", go: () => { live().forEach(p => { p.hp = Math.min(100, p.hp + 10); }); note("Perfect week: +10 HP"); return "Every plant got +10 health."; } },
+  { n: "Your buddy stopped by", t: "Brought energy drinks and opinions.", go: () => { giveCard("buddy"); return "Grow Buddy is in next week's hand: +1 energy and a draw."; } },
+  { n: "Full moon", t: "Your grandma swears plants love it.", ok: () => live().some(p => p.stage === "flower" || p.stage === "veg"), go: () => { giveCard("moon"); return "Harvest Moon is in next week's hand."; } },
+  { n: "Uncle's bat cave", t: "He showed up with a bucket of something.", go: () => { giveCard("guano", 2); return "Two Bat Guano cards are in next week's hand."; } },
+  { n: "Budtender's tasting", t: "A friend from the dispensary smelled your flowers.", ok: () => live().some(p => p.stage === "flower" || p.stage === "ripe"), go: () => { const ps = live().filter(p => p.stage === "flower" || p.stage === "ripe"); ps.forEach(p => { p.qb += 4; note("Tasting tips +4 quality", p); }); return `${ps.length} flowering plant${ps.length > 1 ? "s" : ""} got +4 quality.`; } },
+  {
+    n: "Nosy neighbor", t: "She keeps asking about \"that smell\".", ok: () => S.week > 3, choice: [
+      { b: "Slip her $150", s: "Problem solved.", ok: () => S.cash >= 150, go: () => { S.cash -= 150; return "She smiles and forgets all about it."; } },
+      { b: "Play dumb", s: "35% chance she calls it in and you chop your biggest plant.", go: () => { if (rnd() < 0.35) { const p = biggest(); if (p) { S.plants[S.plants.indexOf(p)] = null; note("Panicked and chopped " + SK[p.s].name); return "Sirens down the street. You panicked and chopped " + SK[p.s].name + "."; } } return "She shrugs and goes back inside."; } },
+    ]
+  },
+  {
+    n: "Sketchy seed guy", t: "\"Trust me bro, these hit different.\"", choice: [
+      { b: "Mystery clone ($60)", s: "A Mystery Clone card for an empty spot.", ok: () => S.cash >= 60, go: () => { S.cash -= 60; giveCard("mystery"); return "Mystery Clone is in next week's hand."; } },
+      { b: "Rare card ($120)", s: "A random rare card joins your deck.", ok: () => S.cash >= 120, go: () => { S.cash -= 120; const id = pick(POOL.filter(k => CARDS[k].r === 2)); S.deck.push(id); S.disc.push(id); return CARDS[id].n + " added to your deck."; } },
+      { b: "Trade him a card (free)", s: "A random card leaves your deck; you get a Mystery Clone.", ok: () => S.deck.length > 6, go: () => { const j = Math.floor(rnd() * S.deck.length), id = S.deck.splice(j, 1)[0]; for (const pile of [S.draw, S.disc]) { const x = pile.indexOf(id); if (x >= 0) { pile.splice(x, 1); break; } } giveCard("mystery"); return `He took your ${CARDS[id].n}. Mystery Clone is in next week's hand.`; } },
+      { b: "Walk away", s: "Nothing happens.", go: () => "Probably for the best." },
+    ]
+  },
+  {
+    n: "Hydro guy's \"special blend\"", t: "Unlabeled jug, smells like rocket fuel.", choice: [
+      { b: "Buy it ($80)", s: "Black Market Nutes: +55 nutrients to every plant, risky.", ok: () => S.cash >= 80, go: () => { S.cash -= 80; giveCard("nutes"); return "Black Market Nutes is in next week's hand."; } },
+      { b: "Pay in labor (free)", s: "Help unload his van: −1 energy next week, but you get the jug.", go: () => { S.bonusE = (S.bonusE || 0) - 1; giveCard("nutes"); return "Your back hurts. Black Market Nutes is in next week's hand."; } },
+      { b: "No thanks", s: "Nothing happens.", go: () => "He shrugs and puts it back under the counter." },
+    ]
+  },
+  {
+    n: "Cop car outside", t: "It's been parked across the street for an hour.", choice: [
+      { b: "Kill the lights", s: "Nothing grows this week.", go: () => { S.outage = 1; note("Lights off: no growth this week"); return "You sit in the dark. It leaves eventually."; } },
+      { b: "Keep growing", s: "You get a Paranoia card (a dead card that costs 1 energy to clear).", go: () => { giveCard("paranoia"); return "Nothing happens. You can't stop thinking about it, though."; } },
+    ]
+  },
+  {
+    n: "House party", t: "Your friends want to come over tonight.", choice: [
+      { b: "Host it", s: "Guests chip in $150. You get a Hangover card.", go: () => { S.cash += 150; giveCard("hangover"); return "Great night. Rough morning: Hangover joins your deck (and next week's hand)."; } },
+      { b: "Pull an all-nighter grinding instead", s: "Get an All-Nighter card: +2 energy when played, −8 health to every plant.", go: () => { giveCard("allnight"); return "All-Nighter is in next week's hand."; } },
+      { b: "Lights out, early bed", s: "Nothing happens.", go: () => "You sleep like a baby." },
+    ]
+  },
+  {
+    n: "Landlord inspection", t: "Smoke detector check, he says. Tomorrow.", ok: () => S.week > 3, choice: [
+      { b: "Bribe the super ($200)", s: "He \"reschedules\".", ok: () => S.cash >= 200, go: () => { S.cash -= 200; return "Rescheduled indefinitely."; } },
+      { b: "Hide the tent", s: "Every plant takes −12 health from the move.", go: () => { live().forEach(p => { p.hp -= 12; note("Moved −12 HP", p); }); return "He never saw a thing. The plants did not enjoy the closet."; } },
+    ]
+  },
+];
+const live = () => S.plants.filter(p => p && !p.dead);
+
+// ---- the mid-season grow show: judges your best plant, pays out reputation
+const SHOWS = ["Basement Cup", "Borough Bud Bash", "Emerald Classic"];
+function showScore(p) {
+  const bloom = p.stage === "flower" || p.stage === "ripe";
+  return Math.round(clamp(p.hp, 0, 100) * 0.3 + Math.min(p.size, 90) * 0.55 + p.buds * 0.35 + (bloom ? quality(p, false) * 0.25 : 0) - p.pests * 6);
+}
+function openShow() {
+  const ps = live().sort((a, b) => showScore(b) - showScore(a));
+  const base = [62, 66, 70][S.season];
+  ui.show = { entry: ps[0] || null, rivals: [base + 16, base + 6, base - 4].map(v => Math.round(v + (rnd() - 0.5) * 12)).sort((a, b) => b - a), res: null };
+  ui.screen = "show";
+}
+function judge(photo) {
+  const sh = ui.show, p = sh.entry;
+  let sc = showScore(p) + (photo ? 12 : 0) + Math.round((rnd() - 0.5) * 8);
+  if (photo) S.cash -= 100;
+  const place = 1 + sh.rivals.filter(r => r > sc).length;
+  const rep = [0, 8, 5, 3, 1][place], cash = [0, 250, 100, 0, 0][place];
+  M.rep += rep; S.showRep = (S.showRep || 0) + rep; S.cash += cash;
+  sh.res = { sc, place, rep, cash };
+}
+
+function endWeek() {
+  const keep = hasSkill("hold") ? S.hand.filter(h => h.h) : [];
+  S.disc.push(...S.hand.filter(h => !keep.includes(h)).map(h => h.id)); S.hand = keep;
+  weekPass();
+  S.week++;
+  if (S.week > WEEKS) return endSeason();
+  // mid-season grow show after week 6, otherwise an event every other week (after weeks 2, 4, 8, 10), then a card reward
+  if (S.week === 7) { openShow(); return; }
+  if ((S.week - 1) % 2 === 0) {
+    const recent = S.recentEv || [];
+    const ev = pick(EVENTS.filter(e => !recent.includes(e.n) && (!e.ok || e.ok())));
+    S.recentEv = [ev.n, ...recent].slice(0, 4);
+    ui.event = ev; ui.evRes = ev.choice ? null : ev.go() || "Nothing much happened.";
+    ui.screen = "event";
+  } else offerReward();
+}
+function offerReward() {
+  const n = S.perks.journal ? 4 : 3, pool = POOL;
+  const w = id => [6, 3, 1.2][CARDS[id].r];
+  const out = [];
+  while (out.length < n) {
+    let tot = pool.reduce((a, id) => a + (out.includes(id) ? 0 : w(id)), 0), r = rnd() * tot;
+    for (const id of pool) { if (out.includes(id)) continue; r -= w(id); if (r <= 0) { out.push(id); break; } }
+  }
+  ui.reward = out; ui.screen = "reward";
+}
+function endSeason() {
+  S.plants.forEach((p, i) => harvest(i, true));   // everything still flowering gets cut and sold
+  const B = BUYERS[S.season], hs = S.banked; S.banked = [];
+  const g = hs.reduce((a, h) => a + h.g, 0), v = hs.reduce((a, h) => a + h.v, 0);
+  const avgQ = g ? Math.round(hs.reduce((a, h) => a + h.q * h.g, 0) / g) : 0;
+  const pass = v >= B.need && avgQ >= B.q;
+  S.report = { hs, g, v, avgQ, pass, buyer: B };
+  S.cash += Math.round(v); S.earned += Math.round(v);
+  ui.screen = "season";
+}
+function finishRun(win) {
+  const cleared = win ? 3 : S.season, rep = cleared * 8 + (win ? 20 : 0) + Math.floor(S.earned / 800);
+  M.rep += rep; M.runs++; if (win) M.wins++; M.best = Math.max(M.best, S.earned);
+  S.over = { win, rep }; ui.screen = "over";
+}
+
+// ------------------------------------------------------------------ drawing
+function plantSVG(p) {
+  const st = SK[p.s], hl = clamp(p.hp, 0, 100) / 100;
+  const leafH = 40 + 75 * hl, sat = 30 + 40 * hl, leaf = `hsl(${leafH} ${sat}% ${30 + 14 * hl}%)`, leaf2 = `hsl(${leafH} ${sat}% ${22 + 10 * hl}%)`;
+  const size = p.stage === "seed" ? 0.22 + p.age * 0.06 : Math.min(1, 0.35 + p.size / 120);
+  const w = 100, h = 100, cx = 50, by = 80, top = by - size * 70;
+  let s = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">`;
+  s += `<path d="M${cx - 17} ${by} h34 l-4 17 h-26z" fill="#5a3b2a"/><rect x="${cx - 19}" y="${by - 3}" width="38" height="5" rx="2" fill="#463022"/>`;
+  s += `<rect x="${cx - 15}" y="${by - 4}" width="30" height="3" fill="${p.water > 28 ? "#2a1a10" : "#9a7a58"}"/>`;
+  if (p.dead) return s + `<path d="M${cx} ${by - 2} q-4 -14 -14 -22 M${cx} ${by - 2} q6 -10 16 -14" stroke="#6a5a40" stroke-width="2" fill="none"/></svg>`;
+  s += `<line x1="${cx}" y1="${by - 2}" x2="${cx}" y2="${top}" stroke="${leaf2}" stroke-width="${2 + size * 2.5}"/>`;
+  const nodes = p.stage === "seed" ? 1 : Math.max(2, Math.round(size * 7));
+  for (let k = 0; k < nodes; k++) {
+    const f = (k + 1) / (nodes + 0.3), y = by - 2 - f * (by - 2 - top), L = (p.stage === "seed" ? 8 : 9 + 26 * size) * (1.15 - f * 0.55), droop = (1 - hl) * 9;
+    for (const sd of [-1, 1]) {
+      // a five-finger fan leaf
+      const bx = cx + sd * L * 0.15;
+      for (const [ang, len] of [[0, 1], [0.45, 0.8], [-0.45, 0.8], [0.9, 0.5], [-0.9, 0.5]]) {
+        const a = (sd > 0 ? -0.35 : Math.PI + 0.35) + ang * sd * -1, ex = bx + Math.cos(a) * L * len, ey = y + Math.sin(a) * L * len * 0.7 + droop * len;
+        const nx = -Math.sin(a) * L * len * 0.12, ny = Math.cos(a) * L * len * 0.12;
+        s += `<path d="M${bx} ${y} Q${(bx + ex) / 2 + nx} ${(y + ey) / 2 + ny} ${ex} ${ey} Q${(bx + ex) / 2 - nx} ${(y + ey) / 2 - ny} ${bx} ${y}z" fill="${k % 2 ? leaf : leaf2}"/>`;
+      }
+    }
+  }
+  if (p.stage === "flower" || p.stage === "ripe") {
+    const m = clamp(p.buds / 120, 0.15, 1), ripe = p.stage === "ripe";
+    const bud = `hsl(${st.hue} 45% ${ripe ? 58 : 66}%)`, hair = ripe ? "#d97a3a" : "#f6f2e6";
+    for (let k = 0; k < 6; k++) {
+      const f = (k + 0.5) / 6.3, y = by - 2 - f * (by - 2 - top) * 0.95 - 3, x = cx + (k % 2 ? 1 : -1) * (5 + 12 * (1 - f)) * size, r = (2.2 + 4 * m) * (k === 5 ? 1.4 : 1);
+      s += `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.25}" fill="${bud}"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.4}" r="${r * 0.32}" fill="${hair}"/>`;
+    }
+    s += `<ellipse cx="${cx}" cy="${top - 2}" rx="${4 + 4 * m}" ry="${6 + 7 * m}" fill="${bud}"/><circle cx="${cx + 2}" cy="${top - 5}" r="${1.6 + m}" fill="${hair}"/>`;
+  }
+  for (let k = 0; k < p.pests * 4; k++) s += `<circle cx="${cx + ((k * 37) % 48) - 24}" cy="${top + 6 + ((k * 23) % 40)}" r="1.5" fill="#f6f1c8"/>`;
+  return s + "</svg>";
+}
+const bar = (v, col) => `<div class="bar"><i style="width:${clamp(v, 0, 100)}%;background:${col}"></i></div>`;
+function stageText(p) {
+  const st = SK[p.s];
+  if (p.dead) return "Dead";
+  if (p.stage === "seed") return "Seedling";
+  if (p.stage === "veg") return `Veg · size ${Math.round(p.size)}`;
+  if (p.stage === "flower") return `Flower ${p.age}/${st.flower} wk`;
+  return p.age ? `Ripe · ${p.age} wk late` : "Ripe!";
+}
+function cardHTML(id, extra = "", attrs = "") {
+  const c = CARDS[id], k = S && ui.screen === "play" ? cost(id) : c.c;
+  return `<div class="cd ${c.k} ${extra}" ${attrs}><div class="cost ${k < 0 ? "gain" : ""}">${k < 0 ? "+" + -k : k}</div><h4>${c.n}</h4><p>${c.t}</p><div class="ty">${c.k === "power" ? "Power · whole tent" : c.k === "skill" ? "Lasting · one plant" : c.k === "special" ? "Special · used up" : c.k === "curse" ? "Curse" : c.k === "slack" ? "Slack · gives energy" : c.tgt ? "Care · one plant" : "Care"}${c.ex ? " · exhaust" : ""}</div></div>`;
+}
+
+const BADN = /−|dry|Thirsty|Hungry|Starving|Pests|pest|Died|Overripe|burn|Soggy|Mites|Gnats|Cat|Moved|chopped/;
+// live status (recomputed every render, so feeding a Hungry plant fixes it on the spot), then last week's log
+function notesHTML(p) {
+  const f = p.flags || {}, live = [];
+  if (!p.dead) {
+    if (p.water < 12) live.push(["b", "Bone dry!"]); else if (p.water < 28) live.push(["b", "Thirsty"]); else if (f.water) live.push(["ok", "✓ Watered"]);
+    if (p.food < 10) live.push(["b", "Starving"]); else if (p.food < 22) live.push(["b", "Hungry"]); else if (f.food) live.push(["ok", "✓ Fed"]);
+    if (p.pests) live.push(["b", `Pests ×${p.pests}`]); else if (f.pests) live.push(["ok", "✓ Pests cleared"]);
+    if (p.stage === "ripe") live.push(["g", p.age ? `Overripe (${p.age} wk)` : "Ripe! Harvest"]);
+  }
+  const ns = (p.notes || []).filter(t => !/^Ripe! Harvest$|^Overripe/.test(t)).map(t => [BADN.test(t) ? "b" : "", t]);
+  const all = [...live, ...ns], shown = all.slice(0, 6);
+  if (!all.length) return "";
+  return `<div class="notes">${shown.map(([c, t]) => `<span class="${c}">${esc(t)}</span>`).join("")}${all.length > 6 ? `<span>+${all.length - 6} more</span>` : ""}</div>`;
+}
+// a fanned hand: leftmost card on top so every card's top-right corner (its cost) peeks out
+function handLayout(n) {
+  const W = Math.min(560, window.innerWidth || 380) - 16, cw = Math.min(124, Math.max(96, W / 3)), ch = Math.round(cw * 1.22);
+  const step = n > 1 ? Math.min(cw * 0.62, (W - cw - 24) / (n - 1)) : 0, left = (W - (cw + step * Math.max(0, n - 1))) / 2;
+  const ang = n > 1 ? Math.min(4, 16 / (n - 1)) : 0;
+  return { cw, ch, step, left, ang, hh: Math.round(ch * 1.42) + 12 };
+}
+function render() {
+  const app = document.getElementById("app");
+  app.className = "";
+  if (ui.screen === "title") { app.innerHTML = vTitle(); return; }
+  if (ui.screen === "setup") { app.innerHTML = vSetup(); return; }
+  app.className = "playing";
+  const B = BUYERS[S.season];
+  const top = `<div class="top"><div class="r1"><h1>Harvest <span>Run</span></h1><button data-a="menu" aria-label="Menu" style="min-height:36px;padding:4px 10px">☰</button></div>
+    <div class="chips"><span class="chip">S<b>${S.season + 1}</b>/3 · Wk <b>${Math.min(S.week, WEEKS)}</b>/${WEEKS}</span><span class="chip">${$(S.cash)}</span>
+    <span class="chip">${B.n}: <b>${$(B.need)}</b>${B.q ? ` · q${B.q}+` : ""}</span></div></div>`;
+  const sh = ui.sel >= 0 ? S.hand[ui.sel] : null, sel = sh && sh.id, needT = sel && CARDS[sel].tgt;
+  const proj = projectValue();
+  let tent = `<div class="tent"><div class="lamp"></div>${Object.keys(S.powers).length ? `<div class="pw">${Object.entries(S.powers).map(([k, n]) => `<button data-a="pinfo" data-v="${k}">${CARDS[k].ic} ${CARDS[k].n.replace("Oscillating ", "")}${n > 1 ? " ×" + n : ""}</button>`).join("")}</div>` : ""}${ui.pinfo && S.powers[ui.pinfo.k] && Date.now() < ui.pinfo.until ? `<div class="gnote">${esc(ui.pinfo.t)}</div>` : S.gnotes.length ? `<div class="gnote">${S.gnotes.map(esc).join(" · ")}</div>` : ""}<div class="plants" style="--n:${S.plants.length}">`;
+  S.plants.forEach((p, i) => {
+    if (!p) { tent += `<div class="pl empty">Empty spot</div>`; return; }
+    const st = SK[p.s], tg = needT && canTarget(sel, p);
+    tent += `<div class="pl ${tg ? "tgt" : ""}" data-a="${tg ? "target" : "plant"}" data-v="${i}">${p.pests && !p.dead ? `<span class="bug">🐛${p.pests}</span>` : ""}${plantSVG(p)}
+      <div class="nm">${esc(st.name)}</div><div class="st">${stageText(p)}</div>
+      ${p.dead ? "" : `<div class="bars"><span>H₂O</span>${bar(p.water, p.water < 28 ? "var(--bad)" : "var(--water)")}<span>Food</span>${bar(p.food, p.food < 22 ? "var(--bad)" : "var(--food)")}<span>HP</span>${bar(p.hp, p.hp < 40 ? "var(--bad)" : "var(--leaf)")}</div>
+      <div class="act">${p.stage === "veg" ? `<button data-a="flip" data-v="${i}" ${p.age < 1 ? "disabled" : ""} title="Switch to flowering">Flip</button>` : ""}${p.stage === "ripe" || (p.stage === "flower" && p.age >= st.flower - 1) ? `<button class="p" data-a="harvest" data-v="${i}">Harvest</button>` : ""}</div>`}
+      ${p.dead ? `<div class="act"><button data-a="clear" data-v="${i}">Clear</button></div>` : ""}${notesHTML(p)}</div>`;
+  });
+  tent += `</div></div>`;
+  const held = S.hand.filter(h => h.h).length;
+  const hint = sel ? (needT ? `Tap a highlighted plant for ${CARDS[sel].n}.` : `Tap ${CARDS[sel].n} again to play it.`)
+    : `<span class="energy">${Array.from({ length: Math.max(energyMax(), S.energy) }, (_, k) => `<i class="${k < S.energy ? "on" : ""}"></i>`).join("")}</span> energy · projected sale ${$(proj.v)}`;
+  const L = handLayout(S.hand.length);
+  const hand = `<div class="hand" style="--cw:${L.cw}px;--ch:${L.ch}px;--hh:${L.hh}px">${S.hand.map((h, i) => {
+    const c = CARDS[h.id], on = ui.sel === i;
+    const btns = on ? `<div class="cbtn">${hasSkill("hold") && c.k !== "curse" ? `<button data-a="hold" data-v="${i}">${h.h ? "Unpin" : "📌 Hold"}</button>` : ""}</div>` : "";
+    const off = i - (S.hand.length - 1) / 2;
+    return cardHTML(h.id, (on ? "sel " : "") + (h.h ? "held " : "") + (cost(h.id) > S.energy ? "no" : ""), `data-a="card" data-v="${i}" style="--z:${S.hand.length - i};--rot:${(off * L.ang).toFixed(1)}deg;--dy:${(off * off * 3).toFixed(1)}px;left:${(L.left + i * L.step).toFixed(1)}px"`)
+      .replace(/<\/div>$/, (h.h ? `<span class="pin">📌</span>` : "") + btns + "</div>");
+  }).join("") || `<div style="padding:30px;color:var(--dim);text-align:center">Hand empty.</div>`}</div>`;
+  const foot = `<div class="foot"><div class="pile">Draw ${S.draw.length} · Discard ${S.disc.length}${held ? ` · ${held} held` : ""}</div><button class="p" data-a="endweek">${S.week >= WEEKS ? "Finish season" : "End week"} ▸</button></div>`;
+  app.innerHTML = top + tent + `<div class="hint">${hint}</div>` + hand + foot + overlay();
+}
+function notebook(i) {
+  const p = S.plants[i], st = SK[p.s], fl = st.flower;
+  const stage = p.dead ? "Dead" : p.stage === "seed" ? `Seedling (${2 - p.age} wk to veg)` : p.stage === "veg" ? "Vegetating: Flip to start flowering" : p.stage === "flower" ? `Flowering: week ${p.age} of ${fl} (${fl - p.age} to go)` : `Ripe${p.age ? `, ${p.age} wk overdue` : ""}`;
+  const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
+  const pest = st.pest < 0.75 ? "High" : st.pest < 0.95 ? "Good" : st.pest <= 1.05 ? "Average" : "Low";
+  return `<div class="overlay"><div class="sheet nb"><h2>${esc(st.name)}</h2><p style="color:var(--dim)">${esc(st.type)} · spot ${i + 1}</p>
+    ${kv("Stage", stage)}${kv("Water / Nutrients / Health", `${Math.round(p.water)} / ${Math.round(p.food)} / ${Math.round(p.hp)}`)}
+    ${kv("Size", Math.round(p.size))}${kv("Buds so far", Math.round(p.buds) + " g")}
+    ${kv("Quality if cut now", quality(p, p.stage === "flower") + (p.stage === "flower" ? " (early −15)" : ""))}
+    ${kv("Pests", p.pests + (S.powers.fan ? ` · fan ×${S.powers.fan} running` : ""))}${kv("Pest resistance", `${pest} (×${st.pest} pest chance)`)}
+    ${kv("Flowering time", fl + " game weeks")}${kv("Yield", "×" + st.yld)}${kv("Base potency", st.pot)}${kv("Growth vigor", "×" + st.vigor)}
+    ${kv("Upgrades", [p.mulch && "Mulch", p.myco && "Mycorrhizae"].filter(Boolean).join(", ") || "None")}
+    <div class="real"><b>Real-world profile</b><br>Lineage: ${esc(st.lin)}<br>Typical THC: ${st.thc} · Flowers in ${st.real} indoors<br>${esc(st.note)}</div>
+    <div class="row"><button class="p" data-a="closenb">Close</button></div></div></div>`;
+}
+function projectValue() {
+  let v = 0;
+  for (const p of S.plants) {
+    if (!p || p.dead) continue;
+    const st = SK[p.s];
+    let buds = p.buds;
+    const left = WEEKS - S.week + 1;
+    if (p.stage === "veg") { const fw = Math.min(st.flower, Math.max(0, left - 1)); buds += (p.size + 13) * 0.47 * st.yld * fw; }
+    else if (p.stage === "flower") buds += p.size * 0.47 * st.yld * Math.min(st.flower - p.age, left);
+    v += buds * PRICE(quality(p, false), S.perks);
+  }
+  return { v };
+}
+
+function overlay() {
+  if (ui.screen === "nb") return notebook(ui.nb);
+  if (ui.screen === "show") {
+    const sh = ui.show, p = sh.entry, nm = SHOWS[S.season];
+    if (!p) return `<div class="overlay"><div class="sheet"><h2>${nm}</h2><p>The mid-season grow show is today, but you have nothing alive to enter.</p><div class="row"><button class="p" data-a="showdone">Continue</button></div></div></div>`;
+    if (sh.res) {
+      const r = sh.res, pl = ["", "1st place! 🏆", "2nd place 🥈", "3rd place 🥉", "Honorable mention"][r.place];
+      return `<div class="overlay"><div class="sheet" style="text-align:center"><h2>${nm}: ${pl}</h2><p>Your ${esc(SK[p.s].name)} scored <b>${r.sc}</b>. Rivals: ${sh.rivals.join(", ")}.</p>
+        <div class="big">+${r.rep} rep</div>${r.cash ? `<p>Plus ${$(r.cash)} prize money.</p>` : ""}<p style="color:var(--dim)">Reputation counts right away toward unlocks (total ${M.rep}).</p>
+        <div class="row"><button class="p" data-a="showdone">Continue</button></div></div></div>`;
+    }
+    return `<div class="overlay"><div class="sheet"><h2>🏆 ${nm}</h2><p>The mid-season grow show. Judges score your best plant on health, size, buds and (if flowering) quality. Placing earns reputation: 1st +8, 2nd +5, 3rd +3, entering at all +1.</p>
+      <div class="kv"><span>Your entry</span><span>${esc(SK[p.s].name)} · ${stageText(p)}</span></div><div class="kv"><span>Its score (±4 on the day)</span><span><b>${showScore(p)}</b></span></div>
+      <div class="kv"><span>Rival scores to beat</span><span>~${sh.rivals.join(", ~")}</span></div>
+      <button class="opt" data-a="enter" data-v="0"><b>Enter it (free)</b><span>Let the plant speak for itself.</span></button>
+      <button class="opt" data-a="enter" data-v="1" ${S.cash < 100 ? "disabled" : ""}><b>Hire a photographer ($100)</b><span>+12 to your score.</span></button>
+      <button class="opt" data-a="showdone"><b>Skip it</b><span>No entry, no rep.</span></button></div></div>`;
+  }
+  if (ui.screen === "reward") return `<div class="overlay"><div class="sheet"><h2>Week ${S.week - 1} done</h2><p>Add a card to your deck.</p>
+    <div class="choices" style="--c:${ui.reward.length}">${ui.reward.map(id => cardHTML(id, "", `data-a="takecard" data-v="${id}"`)).join("")}</div>
+    <div class="row"><button data-a="skip">Skip</button></div></div></div>`;
+  if (ui.screen === "event") {
+    const ev = ui.event;
+    return `<div class="overlay"><div class="sheet"><h2>${esc(ev.n)}</h2><p>${esc(ev.t)}</p>
+      ${ui.evRes ? `<p><b>${esc(ui.evRes)}</b></p><div class="row"><button class="p" data-a="evok">Continue</button></div>`
+        : ev.choice.map((c, i) => `<button class="opt" data-a="evpick" data-v="${i}" ${c.ok && !c.ok() ? "disabled" : ""}><b>${esc(c.b)}</b><span>${esc(c.s)}</span></button>`).join("")}</div></div>`;
+  }
+  if (ui.screen === "season") {
+    const r = S.report, B = r.buyer;
+    return `<div class="overlay"><div class="sheet"><h2>End of season ${S.season + 1}</h2><p>${esc(B.n)}: “${esc(B.t)}”</p>
+      ${r.hs.length ? r.hs.map(h => `<div class="kv"><span>${esc(h.name)}${h.early ? " (early)" : ""}</span><span>${h.g} g · q${h.q} · ${$(h.v)}</span></div>`).join("") : `<p>Nothing to sell.</p>`}
+      <div class="kv"><span>Total</span><span><b>${r.g} g · avg q${r.avgQ} · ${$(r.v)}</b></span></div>
+      <p class="${r.pass ? "pass" : "fail"}" style="font-size:18px;font-weight:700">${r.pass ? `${B.n} is happy. Deal done.` : `${B.n} walks. You needed ${$(B.need)}${B.q ? ` at quality ${B.q}+` : ""}.`}</p>
+      <div class="row">${r.pass ? (S.season < 2 ? `<button class="p" data-a="toshop">Go to the shop ▸</button>` : `<button class="p" data-a="win">Claim the block ▸</button>`) : `<button class="p" data-a="lose">See results</button>`}</div></div></div>`;
+  }
+  if (ui.screen === "shop") {
+    const items = [];
+    if (S.slots < 5) items.push(`<button class="opt" data-a="buyslot" ${S.cash < SLOT_COST[S.slots + 0] ? "disabled" : ""}><b>Extra grow spot · ${$(SLOT_COST[S.slots])}</b><span>One more plant every season (you have ${S.slots}).</span></button>`);
+    items.push(`<button class="opt" data-a="removecard" ${S.cash < 250 || S.deck.length <= 6 ? "disabled" : ""}><b>Trim your deck · $250</b><span>Remove one card you don't want.</span></button>`);
+    return `<div class="overlay"><div class="sheet"><h2>The hydro shop</h2><p>You have <b>${$(S.cash)}</b>. Next buyer: <b>${esc(BUYERS[S.season + 1].n)}</b> wants ${$(BUYERS[S.season + 1].need)}${BUYERS[S.season + 1].q ? ` at quality ${BUYERS[S.season + 1].q}+` : ""}.</p>
+      <h3>Cards</h3><div class="choices">${ui.shopCards.map(([id, pr], i) => cardHTML(id, S.cash < pr ? "no" : "", `data-a="buycard" data-v="${i}"`).replace("</div></div>", `</div><div class="ty" style="color:var(--acc)">${pr ? $(pr) : "Sold"}</div></div>`)).join("")}</div>
+      <h3>Perk</h3>${ui.shopPerk ? `<button class="opt" data-a="buyperk" ${S.cash < 900 ? "disabled" : ""}><b>${PERKS[ui.shopPerk].n} · $900</b><span>${PERKS[ui.shopPerk].t}</span></button>` : `<p>Sold out.</p>`}
+      <h3>Upgrades</h3>${items.join("")}
+      <h3>Next season's seeds</h3><div class="choices">${ui.seedOpts.map(id => `<button class="opt" style="margin:0" data-a="seed" data-v="${id}"><b>${SK[id].name}${S.strain === id ? " ✓" : ""}</b><span>${SK[id].type} · ${SK[id].flower} wk flower · yield ${SK[id].yld}× · potency ${SK[id].pot}<br>${esc(SK[id].lin)} · THC ${SK[id].thc}</span></button>`).join("")}</div>
+      <div class="row"><button class="p" data-a="nextseason">Start season ${S.season + 2} ▸</button></div></div></div>`;
+  }
+  if (ui.screen === "remove") return `<div class="overlay"><div class="sheet"><h2>Remove a card</h2><div class="choices">${S.deck.map((id, i) => cardHTML(id, "", `data-a="rmcard" data-v="${i}"`)).join("")}</div><div class="row"><button data-a="toshop2">Back</button></div></div></div>`;
+  if (ui.screen === "over") {
+    const o = S.over;
+    return `<div class="overlay"><div class="sheet" style="text-align:center"><h2>${o.win ? "You run the block" : "Busted season"}</h2>
+      <p>${o.win ? "Three buyers, three deals. Velvet wants you on retainer." : `You made it to season ${S.season + 1}.`}</p>
+      <div class="big">${$(S.earned)}</div><p>earned this run</p><p>+${o.rep} reputation${S.showRep ? ` (plus ${S.showRep} from grow shows)` : ""} (total ${M.rep}). ${unlockNote(M.rep - o.rep, M.rep)}</p>
+      <div class="row"><button class="p" data-a="totitle">Back to the title</button></div></div></div>`;
+  }
+  if (ui.screen === "menu") return `<div class="overlay"><div class="sheet"><h2>Paused</h2>
+    <h3>Your perks</h3>${Object.keys(S.perks).map(k => `<div class="kv"><span>${PERKS[k].n}</span><span style="color:var(--dim);text-align:right">${PERKS[k].t}</span></div>`).join("")}
+    <h3>Your skills</h3>${Object.keys(SKILLS).map(k => `<div class="kv"><span>${hasSkill(k) ? "✓" : "🔒"} ${SKILLS[k].n}</span><span style="color:var(--dim);text-align:right">${hasSkill(k) ? SKILLS[k].t : SKILLS[k].unlock + " rep"}</span></div>`).join("")}
+    <h3>Your deck (${S.deck.length})</h3><p style="font-size:13px">${S.deck.map(id => CARDS[id].n).join(", ")}</p>
+    <h3>How it works</h3><p style="font-size:13px">Plants drink 25 water and eat 15 nutrients a week. Keep water above 28 and nutrients above 22, but not overflowing past 100. Pests cost 5 health each per week. Plants veg until you Flip them, then flower for their strain's weeks; ripe plants lose quality each week you wait. Everything still growing is sold at the end of week ${WEEKS}.</p>
+    <div class="row"><button data-a="abandon">Abandon run</button><button class="p" data-a="closemenu">Resume</button></div></div></div>`;
+  return "";
+}
+function unlockNote(before, after) {
+  const f = x => x.unlock > before && x.unlock <= after;
+  const all = [...STRAINS.filter(f).map(x => x.name), ...Object.values(PERKS).filter(f).map(x => x.n), ...Object.values(SKILLS).filter(f).map(x => x.n)];
+  return all.length ? `Unlocked: ${all.join(", ")}.` : "";
+}
+function vTitle() {
+  const saved = loadRun();
+  const nexts = [...STRAINS.map(s => [s.unlock, s.name + " (strain)"]), ...Object.values(PERKS).map(p => [p.unlock, p.n + " (perk)"]), ...Object.values(SKILLS).map(p => [p.unlock, p.n])].filter(x => x[0] > 0).sort((a, b) => a[0] - b[0]);
+  return `<div class="title"><h1>Harvest<br><span>Run</span></h1><p>Grow it. Flip it. Sell it. Don't get busted.</p>
+    <p style="font-size:13px">Three seasons, three buyers. Each week draw care cards and spend energy keeping your plants alive and thriving.</p>
+    ${saved && !saved.over ? `<button class="p" data-a="continue" style="margin-top:10px">Continue run (season ${saved.season + 1}, week ${Math.min(saved.week, WEEKS)})</button>` : ""}
+    <button class="${saved && !saved.over ? "" : "p"}" data-a="setup" style="margin-top:10px">New run</button>
+    <div class="unl"><div class="got"><b>Reputation ${M.rep}</b><span>Runs ${M.runs} · wins ${M.wins}</span></div>
+    ${nexts.map(([r, n]) => `<div class="${r <= M.rep ? "got" : ""}"><span>${r <= M.rep ? "✓" : "🔒"} ${esc(n)}</span><span>${r} rep</span></div>`).join("")}</div>
+    <p style="font-size:11px;margin-top:14px">Harvest Run v${VERSION} · a prototype</p></div>`;
+}
+function vSetup() {
+  return `<div class="title" style="justify-content:flex-start"><h1 style="font-size:30px">Pick your seeds</h1><p>All your spots get the same strain this season. Stats are based on each strain's real grow reputation.</p>
+    <div style="display:grid;gap:8px">${ui.sOpts.map(id => { const s = SK[id]; return `<button class="opt ${ui.sPick === id ? "p" : ""}" data-a="spick" data-v="${id}"><b>${s.name} · ${s.type}</b><span style="color:inherit;opacity:.8">${s.flower}-week flower · yield ${s.yld}× · potency ${s.pot} · ${s.pest < 0.8 ? "pest resistant" : s.pest > 1.05 ? "pest prone" : "average pests"}<br>${esc(s.lin)} · THC ${s.thc} · real flower ${s.real}<br><i>${esc(s.note)}</i></span></button>`; }).join("")}</div>
+    <h1 style="font-size:24px;margin-top:18px">Pick a perk</h1>
+    <div style="display:grid;gap:8px">${ui.pOpts.map(k => `<button class="opt ${ui.pPick === k ? "p" : ""}" data-a="ppick" data-v="${k}"><b>${PERKS[k].n}</b><span style="color:inherit;opacity:.8">${PERKS[k].t}</span></button>`).join("")}</div>
+    <div class="row"><button data-a="totitle">Back</button><button class="p" data-a="begin" ${ui.sPick && ui.pPick ? "" : "disabled"}>Start growing ▸</button></div></div>`;
+}
+
+// ------------------------------------------------------------------ actions
+const A = {
+  setup() { ui.sOpts = shuffle(strainsOpen().map(s => s.id)).slice(0, 3); ui.pOpts = shuffle(perksOpen()).slice(0, 3); ui.sPick = ui.pPick = null; ui.screen = "setup"; },
+  spick(v) { ui.sPick = v; }, ppick(v) { ui.pPick = v; },
+  begin() { newRun(ui.sPick, ui.pPick); },
+  continue() { S = loadRun(); S.banked = S.banked || []; S.gnotes = S.gnotes || []; ui.sel = -1; if (S.week > WEEKS) endSeason(); else if (!S.hand.length) startWeek(); else ui.screen = "play"; },
+  totitle() { if (S && S.over) S = null; ui.screen = "title"; },
+  card(v) {
+    v = +v; const id = S.hand[v].id;
+    if (ui.sel === v) { if (!CARDS[id].tgt) { if (cost(id) > S.energy) return toast("Not enough energy."); play(v, -1); } else ui.sel = -1; return; }
+    ui.sel = v;   // pop it out, even if unaffordable, so it can be read and held
+    if (cost(id) > S.energy) toast("Not enough energy to play this one.");
+    else if (CARDS[id].tgt && !S.plants.some(p => p && canTarget(id, p))) toast("No plant can use that right now.");
+  },
+  hold(v) { const h = S.hand[+v]; if (!h.h && S.hand.filter(x => x.h).length >= 2) return toast("You can hold 2 cards at most."); h.h = h.h ? 0 : 1; },
+  plant(v) {
+    if (ui.sel >= 0) { ui.sel = -1; return; }
+    if (!hasSkill("notebook")) return toast(`Unlock Grower's Notebook (${SKILLS.notebook.unlock} rep) to inspect plants.`);
+    ui.nb = +v; ui.screen = "nb";
+  },
+  closenb() { ui.screen = "play"; },
+  enter(v) { judge(+v === 1); },
+  showdone() { offerReward(); },
+  pinfo(k) {   // power details show in the line under the chips for a few seconds; tap again to hide
+    if (ui.pinfo && ui.pinfo.k === k && Date.now() < ui.pinfo.until) { ui.pinfo = null; return; }
+    const n = S.powers[k], c = CARDS[k];
+    ui.pinfo = { k, until: Date.now() + 4000, t: `${c.n} ×${n}: ${c.t.replace("This season: ", "").replace(" Stacks.", "")}${n > 1 ? ` (stacked ${n} times)` : ""}` };
+    setTimeout(() => { if (ui.pinfo && Date.now() >= ui.pinfo.until) { ui.pinfo = null; if (ui.screen === "play") render(); } }, 4100);
+  },
+  target(v) { if (ui.sel >= 0) { if (cost(S.hand[ui.sel].id) > S.energy) return toast("Not enough energy."); play(ui.sel, +v); } },
+  flip(v) { flip(+v); },
+  harvest(v) { harvest(+v); },
+  clear(v) { S.plants[+v] = null; },
+  endweek() { endWeek(); },
+  takecard(id) { S.deck.push(id); S.disc.push(id); toast(CARDS[id].n + " added to your deck."); startWeek(); },
+  skip() { startWeek(); },
+  evok() { offerReward(); },
+  evpick(v) { ui.evRes = ui.event.choice[+v].go() || "Done."; },
+  toshop() {
+    const pool = POOL.filter(k => CARDS[k].r >= 1);
+    ui.shopCards = shuffle(pool).slice(0, 3).map(id => [id, [0, 300, 550][CARDS[id].r]]);
+    const opts = perksOpen().filter(k => !S.perks[k]); ui.shopPerk = opts.length ? pick(opts) : null;
+    ui.seedOpts = shuffle(strainsOpen().map(s => s.id)).slice(0, 3); if (!ui.seedOpts.includes(S.strain)) ui.seedOpts[0] = S.strain;
+    ui.screen = "shop";
+  },
+  toshop2() { ui.screen = "shop"; },
+  buycard(v) { const it = ui.shopCards[+v]; if (!it[1] || S.cash < it[1]) return; S.cash -= it[1]; S.deck.push(it[0]); it[1] = 0; toast(CARDS[it[0]].n + " added."); },
+  buyperk() { if (S.cash < 900 || !ui.shopPerk) return; S.cash -= 900; S.perks[ui.shopPerk] = 1; toast(PERKS[ui.shopPerk].n + " is yours."); ui.shopPerk = null; },
+  buyslot() { const c = SLOT_COST[S.slots]; if (S.cash < c) return; S.cash -= c; S.slots++; toast("New grow spot."); },
+  removecard() { if (S.cash < 250) return; ui.screen = "remove"; },
+  rmcard(v) { S.cash -= 250; const id = S.deck.splice(+v, 1)[0]; toast(CARDS[id].n + " removed."); ui.screen = "shop"; },
+  seed(v) { S.strain = v; },
+  nextseason() { S.season++; startSeason(); },
+  win() { finishRun(true); },
+  lose() { finishRun(false); },
+  menu() { ui.prev = ui.screen; ui.screen = "menu"; },
+  closemenu() { ui.screen = ui.prev || "play"; },
+  abandon() { S.season = Math.max(0, S.season); finishRun(false); },
+};
+addEventListener("resize", () => { if (ui.screen !== "title" && ui.screen !== "setup") render(); });
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-a]");
+  // a popped-out card closes when you tap anywhere that isn't the card or a plant it can target
+  if (ui.screen === "play" && ui.sel >= 0 && !e.target.closest(".hand .cd") && !(el && el.dataset.a === "target")) {
+    ui.sel = -1; render(); return;
+  }
+  if (!el) return;
+  const f = A[el.dataset.a]; if (!f) return;
+  f(el.dataset.v);
+  render(); saveAll();
+});
+M = loadMeta();
+render();
+window.__hr = { A, EVENTS, SKILLS, set M(v) { M = v; }, get S() { return S; }, set S(v) { S = v; }, ui, render, endWeek, play, weekPass, CARDS, SK, newRun, BUYERS, get M() { return M; } };
+}
+</script>
+</body>
+</html>
