@@ -105,7 +105,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pass{color:var(--leaf)}.fail{color:var(--bad)}
 .nb .kv span:last-child{text-align:right;color:var(--ink)}
 .real{background:#251c33;border-radius:12px;padding:8px 10px;font-size:13px;color:#ddd3ea;margin-top:8px}
-.title{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px 18px;text-align:center;background:radial-gradient(90% 50% at 50% 20%,rgba(200,140,255,.25),transparent)}
+.title{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px 18px;text-align:center;background:radial-gradient(90% 50% at 50% 20%,rgba(200,140,255,.25),transparent)}
 .title h1{font-size:44px;margin:0;font-weight:800;line-height:1.05}
 .title h1 span{color:var(--purple)}
 .title p{color:var(--dim)}
@@ -143,7 +143,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <div id="toast" class="toast"></div>
 <script>
 {
-const VERSION = "0.5.2";
+const VERSION = "0.5.3";
 const SAVE = "harvestrun_v2";
 const rnd = Math.random, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[Math.floor(rnd() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -764,7 +764,7 @@ function render() {
   app.className = "playing";
   const B = BUY(), CT = S.contract && CONTRACTS[S.contract.id];
   const wk = `S${S.season + 1} · Wk ${Math.min(S.week, seasonWeeks())}/${seasonWeeks()}`, ctMark = CT ? (S.contract.fail ? "✗" : S.contract.done ? "✓" : "…") : "";
-  let top = `<div class="top"><div class="r1"><button class="sum" data-a="toptoggle" aria-expanded="${ui.topOpen ? "true" : "false"}"><span>${wk}</span><span>${$(S.cash)}</span><span class="who">${B.boss ? "💀" : "🎯"} ${esc(B.n)}</span>${CT ? `<span>📋${ctMark}</span>` : ""}<span class="car">${ui.topOpen ? "▴" : "▾"}</span></button><button data-a="menu" aria-label="Menu" style="min-height:36px;padding:4px 10px">☰</button></div>`;
+  let top = `<div class="top"><div class="r1"><button class="sum" data-a="toptoggle" aria-expanded="${ui.topOpen ? "true" : "false"}"><span>${wk}</span><span>${$(S.cash)}</span><span class="who">${B.boss ? "💀" : "🎯"} ${esc(B.n)}</span>${CT ? `<span>📋${ctMark}</span>` : ""}<span class="car">${ui.topOpen ? "▴" : "▾"}</span></button>${fsBtn()}<button data-a="menu" aria-label="Menu" style="min-height:36px;padding:4px 10px">☰</button></div>`;
   if (ui.topOpen) {
     const J = judgeBuyer(B, S.banked || []);
     top += `<div class="drop"><div class="kv"><span>Season</span><span>${S.season + 1} of 3 · week ${Math.min(S.week, seasonWeeks())} of ${seasonWeeks()}</span></div>
@@ -897,6 +897,7 @@ function overlay() {
       <div class="row"><button class="p" data-a="totitle">Back to the title</button></div></div></div>`;
   }
   if (ui.screen === "menu") return `<div class="overlay"><div class="sheet"><h2>Paused</h2>
+    ${fsOK() ? `<button data-a="fullscreen" style="width:100%;margin-top:6px">${fsEl() ? "Exit full screen" : "⛶ Play full screen"}</button>` : ""}
     <h3>Your perks</h3>${Object.keys(S.perks).map(k => `<div class="kv"><span>${PERKS[k].n}</span><span style="color:var(--dim);text-align:right">${PERKS[k].t}</span></div>`).join("")}
     <h3>Your skills</h3>${Object.keys(SKILLS).map(k => `<div class="kv"><span>${hasSkill(k) ? "✓" : "🔒"} ${SKILLS[k].n}</span><span style="color:var(--dim);text-align:right">${hasSkill(k) ? SKILLS[k].t : SKILLS[k].unlock + " rep"}</span></div>`).join("")}
     <h3>Your deck (${S.deck.length})</h3><p style="font-size:13px">${S.deck.map(id => CARDS[id].n).join(", ")}</p>
@@ -914,7 +915,7 @@ function vTitle() {
   const next = [...STRAINS.map(x => [x.unlock, x.name]), ...Object.values(PERKS).map(x => [x.unlock, x.n]), ...Object.values(SKILLS).map(x => [x.unlock, x.n.replace(" (skill)", "")]), ...Object.entries(CARD_UNLOCK).map(([k, r]) => [r, CARDS[k].n])]
     .filter(x => x[0] > M.rep).sort((a, b) => a[0] - b[0])[0];
   const custom = useCustom();
-  return `<div class="title"><h1>Harvest<br><span>Run</span></h1><p>Grow it. Flip it. Sell it. Don't get busted.</p>
+  return `<div class="title">${fsBtn("position:absolute;top:12px;right:12px")}<h1>Harvest<br><span>Run</span></h1><p>Grow it. Flip it. Sell it. Don't get busted.</p>
     <div class="unl" style="margin-top:6px"><div class="got"><b>Reputation ${M.rep}</b><span>Runs ${M.runs} · wins ${M.wins}</span></div>${next ? `<div><span>Next unlock: ${esc(next[1])}</span><span>${next[0]} rep</span></div>` : ""}</div>
     <div class="menu">
       ${on ? `<button class="p" data-a="continue">Continue run <small>season ${saved.season + 1}, week ${saved.week}</small></button>` : ""}
@@ -926,6 +927,10 @@ function vTitle() {
     </div>
     <p style="font-size:11px;margin-top:14px">Harvest Run v${VERSION} · a prototype</p></div>`;
 }
+// fullscreen: works on Android and desktop browsers; iPhones don't allow it for web pages, so the button hides there
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOK = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+function fsBtn(style = "") { return fsOK() ? `<button data-a="fullscreen" aria-label="${fsEl() ? "Exit full screen" : "Full screen"}" title="${fsEl() ? "Exit full screen" : "Full screen"}" style="min-height:36px;padding:4px 10px;${style}">${fsEl() ? "🗗" : "⛶"}</button>` : ""; }
 function backBar(title) { return `<div class="mtop"><button data-a="totitle">‹ Menu</button><h2>${title}</h2></div>`; }
 function miniCard(id, right) {
   const c = CARDS[id], k = c.c;
@@ -996,6 +1001,13 @@ const A = {
   },
   closenb() { ui.screen = "play"; },
   toptoggle() { ui.topOpen = !ui.topOpen; },
+  fullscreen() {
+    const d = document, el = d.documentElement;
+    try {
+      if (fsEl()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: "hide" }); if (r && r.catch) r.catch(() => toast("Your browser blocked full screen.")); }
+    } catch (e) { toast("Your browser blocked full screen."); }
+  },
   ctpick(k) { S.contract = k ? { id: k } : null; ui.screen = "play"; },
   buyerinfo() { const B = BUY(); toast(`${B.n}: ${goalText(B)}.${B.rule ? " " + B.rule : ""}`); },
   ctinfo() { const C = CONTRACTS[S.contract.id]; toast(`${C.n}: ${C.t} ${S.contract.fail ? "(failed)" : S.contract.done ? "(done!)" : `+${$(C.cash)}, +${C.rep} rep`}`); },
@@ -1037,6 +1049,7 @@ const A = {
   closemenu() { ui.screen = ui.prev || "play"; },
   abandon() { S.season = Math.max(0, S.season); finishRun(false); },
 };
+["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => render()));
 addEventListener("resize", () => { if (ui.screen !== "title" && ui.screen !== "setup") render(); });
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-a]");
