@@ -22,8 +22,13 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <style>
 #app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
 #app.playing{height:100vh;height:100dvh;min-height:0;overflow:hidden}
-.top{flex:none;padding:8px 12px 6px;background:linear-gradient(180deg,#24173a,#120d1a);border-bottom:1px solid var(--line)}
+.top{flex:none;padding:6px 10px 6px;background:linear-gradient(180deg,#24173a,#120d1a);border-bottom:1px solid var(--line)}
+.top{position:relative;z-index:80}
 .r1{display:flex;align-items:center;gap:8px}
+.sum{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 10px;font-size:13px;font-weight:600;background:#2a2039;border-radius:12px;text-align:left;overflow:hidden}
+.sum span{white-space:nowrap;flex-shrink:0}.sum .who{flex:1 1 auto;flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--acc)}.sum .car{color:var(--dim)}
+.drop{position:absolute;left:8px;right:8px;top:calc(100% - 2px);background:#221934;border:1px solid var(--line);border-radius:0 0 14px 14px;padding:8px 12px 10px;box-shadow:0 12px 24px rgba(0,0,0,.5);font-size:13px}
+.drop .kv span:last-child{text-align:right}
 .r1 h1{margin:0;font-size:20px;font-weight:800;flex:1}
 .r1 h1 span{color:var(--purple)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -106,6 +111,9 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .title p{color:var(--dim)}
 .menu{display:grid;gap:8px;margin-top:14px}
 .menu button{display:flex;flex-direction:column;align-items:center;gap:1px}
+.seg{display:flex;align-items:center;gap:6px;justify-content:center;font-size:13px;color:var(--dim)}
+.seg button{min-height:34px;padding:4px 16px;font-size:13px;flex:0 0 auto;display:flex;align-items:center}
+.seg button.on{background:var(--acc);color:#2b1d00;font-weight:700}
 .menu small{font-size:11.5px;font-weight:400;opacity:.75}
 .mpage{flex:1;display:flex;flex-direction:column;padding:10px 12px 16px;min-height:100vh}
 .mtop{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
@@ -135,7 +143,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <div id="toast" class="toast"></div>
 <script>
 {
-const VERSION = "0.5";
+const VERSION = "0.5.1";
 const SAVE = "harvestrun_v2";
 const rnd = Math.random, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[Math.floor(rnd() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -235,6 +243,8 @@ const openPool = () => POOL_ALL.filter(cardOpen);
 // deck builder: every card costs build points; slack cards refund one
 const PTS = id => (CARDS[id].k === "slack" ? -1 : [1, 2, 3][CARDS[id].r]);
 const BUILD_SLACK = ["skipwater", "cutcorner", "cheapsoil"];
+const hasCustom = () => !!(M.deck && deckCheck(M.deck).ok);
+const useCustom = () => hasCustom() && M.deckMode !== "starter";
 const budget = () => Math.min(22, 14 + Math.floor(M.rep / 20));
 const maxCopies = id => (CARDS[id].r === 2 ? 2 : 4);
 function deckCheck(d) {
@@ -351,7 +361,7 @@ function note(t, p) { if (p) (p.notes = p.notes || []).push(t); else S.gnotes.pu
 
 function newRun(strain, perk) {
   S = {
-    season: 0, week: 1, cash: 0, slots: 3, deck: M.deck && deckCheck(M.deck).ok ? [...M.deck] : [...STARTER], perks: { [perk]: 1 }, strain,
+    season: 0, week: 1, cash: 0, slots: 3, deck: useCustom() ? [...M.deck] : [...STARTER], perks: { [perk]: 1 }, strain,
     plants: [], draw: [], disc: [], hand: [], exhaust: [], energy: 0, played: 0, powers: {},
     heat: 0, outage: 0, bugless: 0, gnotes: [], earned: 0, over: null,
     buyers: BUYER_POOL.map(pool => pick(pool).id),
@@ -753,10 +763,18 @@ function render() {
   if (ui.screen === "unlocks") { app.innerHTML = vUnlocks(); return; }
   app.className = "playing";
   const B = BUY(), CT = S.contract && CONTRACTS[S.contract.id];
-  const top = `<div class="top"><div class="r1"><h1>Harvest <span>Run</span></h1><button data-a="menu" aria-label="Menu" style="min-height:36px;padding:4px 10px">☰</button></div>
-    <div class="chips"><span class="chip">S<b>${S.season + 1}</b>/3 · Wk <b>${Math.min(S.week, seasonWeeks())}</b>/${seasonWeeks()}</span><span class="chip">${$(S.cash)}</span>
-    <button class="chip" data-a="buyerinfo" style="min-height:0">${B.boss ? "💀 " : ""}${esc(B.n)}: <b>${goalText(B)}</b></button>
-    ${CT ? `<button class="chip" data-a="ctinfo" style="min-height:0">📋 ${esc(CT.n)} ${S.contract.fail ? "✗" : S.contract.done ? "✓" : "…"}</button>` : ""}</div></div>`;
+  const wk = `S${S.season + 1} · Wk ${Math.min(S.week, seasonWeeks())}/${seasonWeeks()}`, ctMark = CT ? (S.contract.fail ? "✗" : S.contract.done ? "✓" : "…") : "";
+  let top = `<div class="top"><div class="r1"><button class="sum" data-a="toptoggle" aria-expanded="${ui.topOpen ? "true" : "false"}"><span>${wk}</span><span>${$(S.cash)}</span><span class="who">${B.boss ? "💀" : "🎯"} ${esc(B.n)}</span>${CT ? `<span>📋${ctMark}</span>` : ""}<span class="car">${ui.topOpen ? "▴" : "▾"}</span></button><button data-a="menu" aria-label="Menu" style="min-height:36px;padding:4px 10px">☰</button></div>`;
+  if (ui.topOpen) {
+    const J = judgeBuyer(B, S.banked || []);
+    top += `<div class="drop"><div class="kv"><span>Season</span><span>${S.season + 1} of 3 · week ${Math.min(S.week, seasonWeeks())} of ${seasonWeeks()}</span></div>
+      <div class="kv"><span>Cash</span><span>${$(S.cash)}</span></div>
+      <div class="kv"><span>${B.boss ? "💀 " : ""}${esc(B.n)} wants</span><span><b>${goalText(B)}</b></span></div>
+      ${B.rule ? `<div class="kv"><span>Twist</span><span>${esc(B.rule)}</span></div>` : ""}
+      <div class="kv"><span>Harvested so far</span><span>${S.banked && S.banked.length ? J.prog : "nothing yet"}</span></div>
+      ${CT ? `<div class="kv"><span>📋 ${esc(CT.n)}</span><span>${S.contract.fail ? "✗ failed" : S.contract.done ? "✓ done" : "in progress"} · +${$(CT.cash)}, +${CT.rep} rep</span></div><p class="dnote" style="margin:2px 0 0;text-align:right">${esc(CT.t)}</p>` : ""}</div>`;
+  }
+  top += `</div>`;
   const sh = ui.sel >= 0 ? S.hand[ui.sel] : null, sel = sh && sh.id, needT = sel && CARDS[sel].tgt;
   const proj = projectValue();
   let tent = `<div class="tent"><div class="lamp"></div>${Object.keys(S.powers).length ? `<div class="pw">${Object.entries(S.powers).map(([k, n]) => `<button data-a="pinfo" data-v="${k}">${CARDS[k].ic} ${CARDS[k].n.replace("Oscillating ", "")}${n > 1 ? " ×" + n : ""}</button>`).join("")}</div>` : ""}${ui.pinfo && S.powers[ui.pinfo.k] && Date.now() < ui.pinfo.until ? `<div class="gnote">${esc(ui.pinfo.t)}</div>` : S.gnotes.length ? `<div class="gnote">${S.gnotes.map(esc).join(" · ")}</div>` : ""}<div class="plants" style="--n:${S.plants.length}">`;
@@ -895,12 +913,13 @@ function vTitle() {
   const saved = loadRun(), on = saved && !saved.over;
   const next = [...STRAINS.map(x => [x.unlock, x.name]), ...Object.values(PERKS).map(x => [x.unlock, x.n]), ...Object.values(SKILLS).map(x => [x.unlock, x.n.replace(" (skill)", "")]), ...Object.entries(CARD_UNLOCK).map(([k, r]) => [r, CARDS[k].n])]
     .filter(x => x[0] > M.rep).sort((a, b) => a[0] - b[0])[0];
-  const custom = M.deck && deckCheck(M.deck).ok;
+  const custom = useCustom();
   return `<div class="title"><h1>Harvest<br><span>Run</span></h1><p>Grow it. Flip it. Sell it. Don't get busted.</p>
     <div class="unl" style="margin-top:6px"><div class="got"><b>Reputation ${M.rep}</b><span>Runs ${M.runs} · wins ${M.wins}</span></div>${next ? `<div><span>Next unlock: ${esc(next[1])}</span><span>${next[0]} rep</span></div>` : ""}</div>
     <div class="menu">
       ${on ? `<button class="p" data-a="continue">Continue run <small>season ${saved.season + 1}, week ${saved.week}</small></button>` : ""}
-      <button class="${on ? "" : "p"}" data-a="setup">New run <small>${custom ? "with your custom deck" : "with the starter deck"}</small></button>
+      <button class="${on ? "" : "p"}" data-a="setup">New run <small>${custom ? `with your custom deck (${M.deck.length} cards)` : "with the starter deck"}</small></button>
+      ${hasCustom() ? `<div class="seg"><span>Deck:</span><button class="${custom ? "" : "on"}" data-a="dmode" data-v="starter">Starter</button><button class="${custom ? "on" : ""}" data-a="dmode" data-v="custom">Custom</button></div>` : ""}
       <button data-a="deck">🃏 Deck builder <small>build your starting deck</small></button>
       <button data-a="collection">📖 Card collection <small>${POOL_ALL.filter(cardOpen).length} of ${POOL_ALL.length} cards unlocked</small></button>
       <button data-a="unlocks">⭐ Skills, perks &amp; strains</button>
@@ -958,7 +977,8 @@ const A = {
   dplus(id) { ui.deck.push(id); },
   dminus(id) { const i = ui.deck.lastIndexOf(id); if (i >= 0) ui.deck.splice(i, 1); },
   dreset() { ui.deck = [...STARTER]; },
-  dsave() { M.deck = [...ui.deck]; saveAll(); toast("Deck saved. New runs start with it."); },
+  dmode(v) { M.deckMode = v; saveAll(); },
+  dsave() { M.deck = [...ui.deck]; M.deckMode = "custom"; saveAll(); toast("Deck saved. New runs start with it."); },
   collection() { ui.screen = "collection"; },
   unlocks() { ui.screen = "unlocks"; },
   card(v) {
@@ -975,6 +995,7 @@ const A = {
     ui.nb = +v; ui.screen = "nb";
   },
   closenb() { ui.screen = "play"; },
+  toptoggle() { ui.topOpen = !ui.topOpen; },
   ctpick(k) { S.contract = k ? { id: k } : null; ui.screen = "play"; },
   buyerinfo() { const B = BUY(); toast(`${B.n}: ${goalText(B)}.${B.rule ? " " + B.rule : ""}`); },
   ctinfo() { const C = CONTRACTS[S.contract.id]; toast(`${C.n}: ${C.t} ${S.contract.fail ? "(failed)" : S.contract.done ? "(done!)" : `+${$(C.cash)}, +${C.rep} rep`}`); },
@@ -1020,6 +1041,7 @@ addEventListener("resize", () => { if (ui.screen !== "title" && ui.screen !== "s
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-a]");
   // a popped-out card closes when you tap anywhere that isn't the card or a plant it can target
+  if (ui.topOpen && !e.target.closest(".top")) { ui.topOpen = false; render(); return; }
   if (ui.screen === "play" && ui.sel >= 0 && !e.target.closest(".hand .cd") && !(el && el.dataset.a === "target")) {
     ui.sel = -1; render(); return;
   }
