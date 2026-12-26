@@ -6,4 +6,4 @@ A roguelite deckbuilder about growing weed. Survive three 12-week seasons, keep 
 
 Works on phones (portrait) and desktop. Progress saves in your browser.
 
-Version 0.3 · prototype, feedback welcome.
+Version 0.5 · prototype, feedback welcome.
