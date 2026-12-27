@@ -47,8 +47,9 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pl .nm{font-size:12px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pl .st{font-size:11px;color:var(--dim);min-height:15px}
 .bars{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 4px;align-items:center;font-size:10px;color:var(--dim);text-align:left;margin-top:3px}
-.bar{height:5px;background:#0d0912;border-radius:3px;overflow:hidden}
-.bar i{display:block;height:100%}
+.bar{position:relative;height:7px;background:#4a3f5e;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.bar i{display:block;height:100%;border-radius:4px 0 0 4px}
+.bar b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}
 .pl .act{display:flex;gap:4px;margin-top:5px}
 .pl .act button{flex:1;min-height:34px;padding:2px;font-size:12px}
 .empty{display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;border:2px dashed var(--line);background:none}
@@ -143,7 +144,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <div id="toast" class="toast"></div>
 <script>
 {
-const VERSION = "0.5.3";
+const VERSION = "0.5.4";
 const SAVE = "harvestrun_v2";
 const rnd = Math.random, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[Math.floor(rnd() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -717,7 +718,8 @@ function plantSVG(p) {
   for (let k = 0; k < p.pests * 4; k++) s += `<circle cx="${cx + ((k * 37) % 48) - 24}" cy="${top + 6 + ((k * 23) % 40)}" r="1.5" fill="#f6f1c8"/>`;
   return s + "</svg>";
 }
-const bar = (v, col) => `<div class="bar"><i style="width:${clamp(v, 0, 100)}%;background:${col}"></i></div>`;
+// track is lighter so the empty part reads clearly; the white tick marks where damage starts
+const bar = (v, col, warn) => `<div class="bar"><i style="width:${clamp(v, 0, 100)}%;background:${col}"></i>${warn ? `<b style="left:${warn}%"></b>` : ""}</div>`;
 function stageText(p) {
   const st = SK[p.s];
   if (p.dead) return "Dead";
@@ -783,7 +785,7 @@ function render() {
     const st = SK[p.s], tg = needT && canTarget(sel, p);
     tent += `<div class="pl ${tg ? "tgt" : ""}" data-a="${tg ? "target" : "plant"}" data-v="${i}">${p.pests && !p.dead ? `<span class="bug">🐛${p.pests}</span>` : ""}${plantSVG(p)}
       <div class="nm">${esc(st.name)}</div><div class="st">${stageText(p)}</div>
-      ${p.dead ? "" : `<div class="bars"><span>H₂O</span>${bar(p.water, p.water < 28 ? "var(--bad)" : "var(--water)")}<span>Food</span>${bar(p.food, p.food < 22 ? "var(--bad)" : "var(--food)")}<span>HP</span>${bar(p.hp, p.hp < 40 ? "var(--bad)" : "var(--leaf)")}</div>
+      ${p.dead ? "" : `<div class="bars"><span>H₂O</span>${bar(p.water, p.water < 28 ? "var(--bad)" : "var(--water)", 28)}<span>Food</span>${bar(p.food, p.food < 22 ? "var(--bad)" : "var(--food)", 22)}<span>HP</span>${bar(p.hp, p.hp < 40 ? "var(--bad)" : "var(--leaf)", 40)}</div>
       <div class="act">${p.stage === "veg" ? `<button data-a="flip" data-v="${i}" ${p.age < 1 ? "disabled" : ""} title="Switch to flowering">Flip</button>` : ""}${p.stage === "ripe" || (p.stage === "flower" && p.age >= st.flower - 1) ? `<button class="p" data-a="harvest" data-v="${i}">Harvest</button>` : ""}</div>`}
       ${p.dead ? `<div class="act"><button data-a="clear" data-v="${i}">Clear</button></div>` : ""}${notesHTML(p)}</div>`;
   });
