@@ -124,6 +124,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .dhead{display:flex;justify-content:space-between;background:#251c33;border-radius:12px;padding:10px 12px;font-size:14px;position:sticky;top:48px;z-index:4}
 .dhead.warn{box-shadow:inset 0 0 0 2px var(--bad)}
 .mlist{display:grid;gap:6px}
+.digpick{display:block;width:100%;padding:0;background:none;border:0;min-height:0;text-align:left}
+.digpick .mini{pointer-events:none}
 .mini{display:flex;align-items:center;gap:10px;background:#231a31;border:1px solid #3a2d50;border-radius:12px;padding:8px 10px;position:relative}
 .mini .cost{flex:none;width:28px;height:28px;border-radius:8px;background:var(--acc);color:#2b1d00;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
 .mini .cost.gain{background:var(--leaf);color:#062b08}
@@ -144,7 +146,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <div id="toast" class="toast"></div>
 <script>
 {
-const VERSION = "0.5.4";
+const VERSION = "0.5.5";
 const SAVE = "harvestrun_v2";
 const rnd = Math.random, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[Math.floor(rnd() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -201,7 +203,7 @@ const CARDS = {
   ladybugs: { n: "Ladybugs", c: 2, k: "care", t: "Remove all pests. No new pests for 2 weeks.", r: 2 },
   medic: { n: "Plant Medic", c: 1, tgt: 1, k: "care", t: "+25 health.", r: 1 },
   coffee: { n: "Cold Brew", c: 0, k: "care", t: "+2 energy this week. Exhaust.", r: 2, ex: 1 },
-  stash: { n: "Dig Through the Stash", c: 0, k: "care", t: "Draw 2 cards.", r: 1 },
+  stash: { n: "Dig Through the Stash", c: 1, k: "care", t: "Search your draw pile and put 2 cards of your choice into your hand.", r: 1 },
   lightdep: { n: "Light Dep Tarp", c: 1, tgt: 1, k: "care", t: "Flowering: 1 week sooner to ripe. −5 quality.", r: 2 },
   clone: { n: "Take a Clone", c: 2, tgt: 1, k: "care", t: "Copy this plant into an empty spot as a seedling. Exhaust.", r: 2, ex: 1 },
   mulch: { n: "Mulch", c: 1, tgt: 1, k: "skill", t: "This plant loses water 50% slower for the rest of the season.", r: 1 },
@@ -444,7 +446,11 @@ function play(hi, pi) {
     case "ladybugs": S.plants.forEach(q => q && (q.pests = 0)); S.bugless = 2; break;
     case "medic": p.hp = Math.min(100, p.hp + 25); break;
     case "coffee": S.energy += 2; break;
-    case "stash": drawN(2); break;
+    case "stash": {   // search the draw pile (reshuffling the discard in if it's empty) and pick 2
+      if (!S.draw.length) { S.draw = shuffle(S.disc); S.disc = []; }
+      if (!S.draw.length) { toast("Nothing left to dig through."); break; }
+      ui.dig = { left: Math.min(2, S.draw.length) }; ui.screen = "dig"; break;
+    }
     case "lightdep": p.age += 1; p.qb -= 5; if (p.age >= SK[p.s].flower) p.stage = "ripe"; break;
     case "clone": { const j = S.plants.findIndex(q => !q || q.dead); S.plants[j] = newPlant(p.s); note("Clone rooted", S.plants[j]); break; }
     case "guano": addFood(p, 40); if (p.stage === "flower") p.qb += 5; break;
@@ -835,6 +841,13 @@ function projectValue() {
 
 function overlay() {
   if (ui.screen === "nb") return notebook(ui.nb);
+  if (ui.screen === "dig") {
+    const cnt = {}; S.draw.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+    const ids = Object.keys(cnt).sort((a, b) => CARDS[a].n.localeCompare(CARDS[b].n));
+    return `<div class="overlay"><div class="sheet"><h2>Dig Through the Stash</h2><p>Pick ${ui.dig.left} more card${ui.dig.left > 1 ? "s" : ""} from your draw pile (${S.draw.length} cards) to add to your hand. The pile gets shuffled afterwards.</p>
+      <div class="mlist">${ids.map(id => `<button class="digpick" data-a="digpick" data-v="${id}">${miniCard(id, `<div class="lock">×${cnt[id]}</div>`)}</button>`).join("")}</div>
+      <div class="row"><button data-a="digdone">Done</button></div></div></div>`;
+  }
   if (ui.screen === "contract") {
     const B = BUY();
     return `<div class="overlay"><div class="sheet"><h2>Season ${S.season + 1}: ${B.boss ? "💀 " : ""}${esc(B.n)}</h2><p>“${esc(B.t)}”</p>
@@ -1003,6 +1016,12 @@ const A = {
   },
   closenb() { ui.screen = "play"; },
   toptoggle() { ui.topOpen = !ui.topOpen; },
+  digpick(id) {
+    const i = S.draw.lastIndexOf(id); if (i < 0) return;
+    S.draw.splice(i, 1); S.hand.push({ id, h: 0 }); ui.dig.left--;
+    if (ui.dig.left <= 0 || !S.draw.length) A.digdone();
+  },
+  digdone() { S.draw = shuffle(S.draw); ui.dig = null; ui.screen = "play"; },
   fullscreen() {
     const d = document, el = d.documentElement;
     try {
